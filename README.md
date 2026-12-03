@@ -140,14 +140,14 @@ Options, a sections-view example and a full Thai dashboard (Mushroom + ApexChart
 | Platform | Entities |
 |---|---|
 | Sensor | battery, range, odometer, speed, 12 V battery voltage, energy consumption, rated range (WLTC), charging power, charging time remaining, charging status, charging mode, charge target (estimated), last charge (end %, with start % and times as attributes), A/C target temperature, distance until service, days until service, next service, tyre pressure ×4, tyre temperature ×4; plug-in hybrids also get fuel %, fuel range, total range (EV + fuel) and fuel consumption |
-| Binary sensor | charging, cable connected, door open (any), driver / passenger / rear-left / rear-right door, tailgate open, air conditioning, high-voltage system (car on), online |
+| Binary sensor | charging, cable connected, door open (any), driver / passenger / rear-left / rear-right door, tailgate open, windows open, air conditioning, high-voltage system (car on), online |
 | Lock | door lock |
 | Switch | air conditioning, defog |
 | Number | A/C temperature (15–31 °C, cars that report `SetTemperature`), service settings |
 | Select | seat ventilation, per seat (off / level 1-3); charge limit (80 / 90 / 100 %), cars whose app has the slider (`socUpperLimit`) |
 | Event | vehicle notices (charging started / finished, door open, door unlocked, lights on), fired as they arrive |
 | Cover | windows, tailgate, sunroof (open / close / tilt) |
-| Button | find car, vent windows, quick cool, stop charging |
+| Button | find car, open windows, close windows, vent windows, quick cool, stop charging |
 | Device tracker | location (+ `address` attribute) |
 | Image | vehicle image |
 | Number (config) | last service odometer, service interval km, service interval days, charge estimate calibration |

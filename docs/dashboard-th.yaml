@@ -149,11 +149,37 @@ views:
       vertical: false
       icon: mdi:window-closed-variant
       color: teal
-      features:
-      - type: cover-open-close
       name: กระจกหน้าต่าง
       grid_options:
         columns: 12
+    - type: custom:mushroom-template-card
+      icon: mdi:window-open
+      icon_color: teal
+      primary: เปิดกระจก
+      secondary: เลื่อนลงทุกบาน
+      layout: horizontal
+      fill_container: true
+      grid_options:
+        columns: 6
+      tap_action:
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.CAR_open_windows
+    - type: custom:mushroom-template-card
+      icon: mdi:window-closed
+      icon_color: teal
+      primary: ปิดกระจก
+      secondary: เลื่อนขึ้นทุกบาน
+      layout: horizontal
+      fill_container: true
+      grid_options:
+        columns: 6
+      tap_action:
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.CAR_close_windows
     - type: tile
       entity: cover.CAR_tailgate
       vertical: false

@@ -52,6 +52,11 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[CarlinkoBinarySensorDescription, ...] = (
         is_on_fn=lambda d: None if d["trunk"] is None else d["trunk"] != 0,
     ),
     CarlinkoBinarySensorDescription(
+        key="windows_open",
+        device_class=BinarySensorDeviceClass.WINDOW,
+        is_on_fn=lambda d: None if d["windows"] is None else d["windows"] != 0,
+    ),
+    CarlinkoBinarySensorDescription(
         key="charging",
         device_class=BinarySensorDeviceClass.BATTERY_CHARGING,
         is_on_fn=lambda d: None if d["charge_state"] is None else d["charge_state"] == 1,

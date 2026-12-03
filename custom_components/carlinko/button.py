@@ -14,6 +14,8 @@ from .const import (
     OP_FIND_CAR,
     OP_QUICK_COOL,
     OP_STOP_CHARGING,
+    OP_WINDOWS_CLOSE,
+    OP_WINDOWS_OPEN,
     OP_WINDOWS_VENT,
 )
 from .entity import CarlinkoEntity
@@ -27,14 +29,29 @@ class CarlinkoButtonDescription(ButtonEntityDescription):
     opcode: str
 
 
-# ponytail: every opcode here except stop-charging is a static decode
+# ponytail: every opcode here except stop-charging and windows is a static decode
 # (opcodes.md), not yet runtime-confirmed.
 BUTTON_DESCRIPTIONS: tuple[CarlinkoButtonDescription, ...] = (
     CarlinkoButtonDescription(
         key="stop_charging", cap="charging", opcode=OP_STOP_CHARGING
     ),
     CarlinkoButtonDescription(
-        key="vent_windows", cap="windows_vent", opcode=OP_WINDOWS_VENT
+        key="open_windows",
+        cap="windows_open",
+        icon="mdi:window-open",
+        opcode=OP_WINDOWS_OPEN,
+    ),
+    CarlinkoButtonDescription(
+        key="close_windows",
+        cap="windows_close",
+        icon="mdi:window-closed",
+        opcode=OP_WINDOWS_CLOSE,
+    ),
+    CarlinkoButtonDescription(
+        key="vent_windows",
+        cap="windows_vent",
+        icon="mdi:window-open-variant",
+        opcode=OP_WINDOWS_VENT,
     ),
     CarlinkoButtonDescription(key="find_car", cap="find", opcode=OP_FIND_CAR),
     CarlinkoButtonDescription(

@@ -156,6 +156,9 @@
       "trunk_open": {
         "name": "ฝาท้ายเปิด"
       },
+      "windows_open": {
+        "name": "กระจกเปิด"
+      },
       "charging": {
         "name": "กำลังชาร์จอยู่"
       },
@@ -200,6 +203,12 @@
     "button": {
       "stop_charging": {
         "name": "หยุดชาร์จ"
+      },
+      "open_windows": {
+        "name": "เปิดกระจก"
+      },
+      "close_windows": {
+        "name": "ปิดกระจก"
       },
       "vent_windows": {
         "name": "แง้มกระจก"

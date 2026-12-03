@@ -233,6 +233,19 @@ def test_cover_device_classes_match_their_motion():
     assert found["sunroof"].lower() in HORIZONTAL_ARROW_CLASSES
 
 
+def test_explicit_window_buttons_and_sensor_exist():
+    buttons = Path("custom_components/carlinko/button.py").read_text()
+    for key in ("open_windows", "close_windows", "vent_windows"):
+        assert f'key="{key}"' in buttons
+    sensors = Path("custom_components/carlinko/binary_sensor.py").read_text()
+    assert 'key="windows_open"' in sensors
+    for lang in ("strings.json", "translations/en.json", "translations/th.json"):
+        data = json.loads((Path("custom_components/carlinko") / lang).read_text())
+        assert "open_windows" in data["entity"]["button"]
+        assert "close_windows" in data["entity"]["button"]
+        assert "windows_open" in data["entity"]["binary_sensor"]
+
+
 def test_encrypt_control_matches_app_captures():
     # plaintext<->ciphertext pairs captured from app 1.14.10 (GodrezJr2/openlinko)
     vin, uid = "MF7HD27B8TJ014064", "88504"

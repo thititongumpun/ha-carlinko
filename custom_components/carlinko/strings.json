@@ -156,6 +156,9 @@
       "trunk_open": {
         "name": "Tailgate open"
       },
+      "windows_open": {
+        "name": "Windows open"
+      },
       "charging": {
         "name": "Charging"
       },
@@ -200,6 +203,12 @@
     "button": {
       "stop_charging": {
         "name": "Stop charging"
+      },
+      "open_windows": {
+        "name": "Open windows"
+      },
+      "close_windows": {
+        "name": "Close windows"
       },
       "vent_windows": {
         "name": "Vent windows"
