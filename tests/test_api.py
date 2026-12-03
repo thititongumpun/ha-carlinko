@@ -222,9 +222,12 @@ def test_cover_device_classes_match_their_motion():
             source,
         )
     )
-    assert found == {"windows": "WINDOW", "trunk": "SHUTTER", "sunroof": "CURTAIN"}
-    # Windows roll down and the tailgate lifts: both want up/down arrows.
-    assert found["windows"].lower() not in HORIZONTAL_ARROW_CLASSES
+    assert found == {"windows": "CURTAIN", "trunk": "SHUTTER", "sunroof": "CURTAIN"}
+    # Car windows roll *down* to open, opposite of HA's vertical arrow-up = open
+    # convention (#4), so use neutral horizontal arrows and keep the window icon.
+    assert found["windows"].lower() in HORIZONTAL_ARROW_CLASSES
+    assert "mdi:window-open" in source and "mdi:window-closed" in source
+    # The tailgate lifts up to open: up/down arrows match.
     assert found["trunk"].lower() not in HORIZONTAL_ARROW_CLASSES
     # The sunroof panel slides rearward: horizontal arrows.
     assert found["sunroof"].lower() in HORIZONTAL_ARROW_CLASSES

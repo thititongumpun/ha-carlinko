@@ -45,12 +45,19 @@ class CarlinkoWindows(CarlinkoEntity, CoverEntity):
     """All windows as one cover: open / close (vent is a separate button)."""
 
     _attr_translation_key = "windows"
-    _attr_device_class = CoverDeviceClass.WINDOW
+    # Not WINDOW: HA maps WINDOW's open/close buttons to up/down arrows (house
+    # sash convention), which is backwards for car windows that roll down to
+    # open (#4). CURTAIN gives neutral horizontal arrows; icon keeps the window.
+    _attr_device_class = CoverDeviceClass.CURTAIN
     _attr_supported_features = CoverEntityFeature.OPEN | CoverEntityFeature.CLOSE
 
     def __init__(self, coordinator, vehicle_id: str) -> None:
         super().__init__(coordinator, vehicle_id)
         self._attr_unique_id = f"{self.vin}_{self._attr_translation_key}"
+
+    @property
+    def icon(self) -> str:
+        return "mdi:window-open" if self.is_closed is False else "mdi:window-closed"
 
     @property
     def is_closed(self) -> bool | None:
