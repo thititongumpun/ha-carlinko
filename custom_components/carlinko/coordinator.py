@@ -50,7 +50,7 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
         Only called when the position moved, so a parked car costs zero requests.
         """
         # ponytail: Nominatim public API (1 req/s policy); locate runs every 15 min at most
-        if loc.get("lat") == prev.get("lat") and loc.get("lng") == prev.get("lng"):
+        if _same_place(loc, prev):
             return prev.get("address")
         try:
             async with async_get_clientsession(self.hass).get(
@@ -85,7 +85,9 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
                 now = time.monotonic()
                 if frame_ok(prev_state, state, now - self._state_at.get(vid, now), self._rejects.get(vid, 0)):
                     self._rejects[vid] = 0
-                    self._state_at[vid] = now
+                    # a repeated stale cloud frame must not restart the clock the next real frame is judged by
+                    if prev_state is None or state.get("raw") != prev_state.get("raw"):
+                        self._state_at[vid] = now
                 else:
                     self._rejects[vid] = self._rejects.get(vid, 0) + 1
                     _LOGGER.debug(
@@ -132,7 +134,8 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
                                 location = prev
                             else:
                                 location = fixed
-                                self._fix_at[vid] = now
+                                if prev is None or not _same_place(fixed, prev):  # a repeated fix keeps the clock
+                                    self._fix_at[vid] = now
                                 if not location.get("address"):
                                     location["address"] = await self._reverse_geocode(location, prev or {})
 
@@ -171,3 +174,11 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
             raise HomeAssistantError(str(err)) from err
         self.data[vehicle_id]["state"]["target_soc"] = value
         self.async_update_listeners()
+
+
+def _same_place(a: dict, b: dict) -> bool:
+    """Same coordinates, comparing as floats: the cloud sends strings, a repaired fix floats."""
+    try:
+        return (float(a["lat"]), float(a["lng"])) == (float(b["lat"]), float(b["lng"]))
+    except (KeyError, TypeError, ValueError):
+        return False
