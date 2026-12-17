@@ -15,6 +15,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import (
     PERCENTAGE,
+    REVOLUTIONS_PER_MINUTE,
     UnitOfElectricPotential,
     UnitOfEnergy,
     UnitOfTemperature,
@@ -42,6 +43,7 @@ class CarlinkoSensorDescription(SensorEntityDescription):
     value_fn: Callable[[dict], Any] | None = None
     service_fn: Callable[[int | None, int | None], Any] | None = None
     phev: bool = False  # only created on a plug-in hybrid
+    cap: str | None = None  # only created when caps() has this flag
 
 
 def total_range(d: dict) -> int | None:
@@ -293,6 +295,25 @@ SENSOR_DESCRIPTIONS: tuple[CarlinkoSensorDescription, ...] = (
         value_fn=lambda d: (d.get("last_charge") or {}).get("end_soc"),
     ),
     CarlinkoSensorDescription(
+        key="engine_rpm",
+        native_unit_of_measurement=REVOLUTIONS_PER_MINUTE,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:engine",
+        phev=True,
+        value_fn=lambda d: d["engine_rpm"],
+    ),
+    *(
+        CarlinkoSensorDescription(
+            key=f"tyre_{pos}_state",
+            device_class=SensorDeviceClass.ENUM,
+            options=["normal", "insufficient", "incompatible", "under_inflated"],
+            icon="mdi:car-tire-alert",
+            cap="tpms_indirect",
+            value_fn=lambda d, k=f"tyre_{pos}_state": d[k],
+        )
+        for pos in ("fl", "fr", "rl", "rr")
+    ),
+    CarlinkoSensorDescription(
         key="next_service",
         device_class=SensorDeviceClass.ENUM,
         options=["overdue", "km", "days", "unset"],
@@ -312,7 +333,8 @@ async def async_setup_entry(
         CarlinkoSensor(coordinator, vehicle_id, description)
         for vehicle_id, data in coordinator.data.items()
         for description in SENSOR_DESCRIPTIONS
-        if not description.phev or is_phev(data)
+        if (not description.phev or is_phev(data))
+        and (not description.cap or caps(data["vehicle"]).get(description.cap))
     )
 
 

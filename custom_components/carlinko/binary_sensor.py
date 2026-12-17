@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import CarlinkoConfigEntry
+from .api import caps
 from .entity import CarlinkoEntity
 
 
@@ -22,6 +23,7 @@ class CarlinkoBinarySensorDescription(BinarySensorEntityDescription):
     """Describes a CarLinko binary sensor entity."""
 
     is_on_fn: Callable[[dict], bool | None]
+    cap: str | None = None  # only created when caps() has this flag
 
 
 BINARY_SENSOR_DESCRIPTIONS: tuple[CarlinkoBinarySensorDescription, ...] = (
@@ -72,6 +74,13 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[CarlinkoBinarySensorDescription, ...] = (
         is_on_fn=lambda d: d["ac_on"],
     ),
     CarlinkoBinarySensorDescription(
+        key="ac_compressor",
+        cap="ac",
+        device_class=BinarySensorDeviceClass.RUNNING,
+        icon="mdi:air-conditioner",
+        is_on_fn=lambda d: d["ac_compressor"],
+    ),
+    CarlinkoBinarySensorDescription(
         key="hv_active",
         device_class=BinarySensorDeviceClass.POWER,
         is_on_fn=lambda d: None if d["hv_state"] is None else d["hv_state"] != 0,
@@ -93,8 +102,9 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     async_add_entities(
         CarlinkoBinarySensor(coordinator, vehicle_id, description)
-        for vehicle_id in coordinator.data
+        for vehicle_id, data in coordinator.data.items()
         for description in BINARY_SENSOR_DESCRIPTIONS
+        if not description.cap or caps(data["vehicle"]).get(description.cap)
     )
 
 

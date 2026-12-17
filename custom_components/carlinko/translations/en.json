@@ -147,6 +147,45 @@
       },
       "last_charge": {
         "name": "Last charge"
+      },
+      "engine_rpm": {
+        "name": "Engine RPM"
+      },
+      "tyre_fl_state": {
+        "name": "Front left tyre status",
+        "state": {
+          "normal": "Normal",
+          "insufficient": "Low pressure",
+          "incompatible": "Not learned",
+          "under_inflated": "Under-inflated"
+        }
+      },
+      "tyre_fr_state": {
+        "name": "Front right tyre status",
+        "state": {
+          "normal": "Normal",
+          "insufficient": "Low pressure",
+          "incompatible": "Not learned",
+          "under_inflated": "Under-inflated"
+        }
+      },
+      "tyre_rl_state": {
+        "name": "Rear left tyre status",
+        "state": {
+          "normal": "Normal",
+          "insufficient": "Low pressure",
+          "incompatible": "Not learned",
+          "under_inflated": "Under-inflated"
+        }
+      },
+      "tyre_rr_state": {
+        "name": "Rear right tyre status",
+        "state": {
+          "normal": "Normal",
+          "insufficient": "Low pressure",
+          "incompatible": "Not learned",
+          "under_inflated": "Under-inflated"
+        }
       }
     },
     "binary_sensor": {
@@ -185,6 +224,9 @@
       },
       "door_rear_right": {
         "name": "Rear right door"
+      },
+      "ac_compressor": {
+        "name": "A/C compressor"
       }
     },
     "lock": {

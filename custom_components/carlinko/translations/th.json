@@ -147,6 +147,45 @@
       },
       "last_charge": {
         "name": "ชาร์จครั้งล่าสุด"
+      },
+      "engine_rpm": {
+        "name": "รอบเครื่องยนต์"
+      },
+      "tyre_fl_state": {
+        "name": "หน้าซ้าย สถานะยาง",
+        "state": {
+          "normal": "ปกติ",
+          "insufficient": "ลมอ่อน",
+          "incompatible": "ยังไม่ได้ตั้งค่า",
+          "under_inflated": "ลมยางต่ำ"
+        }
+      },
+      "tyre_fr_state": {
+        "name": "หน้าขวา สถานะยาง",
+        "state": {
+          "normal": "ปกติ",
+          "insufficient": "ลมอ่อน",
+          "incompatible": "ยังไม่ได้ตั้งค่า",
+          "under_inflated": "ลมยางต่ำ"
+        }
+      },
+      "tyre_rl_state": {
+        "name": "หลังซ้าย สถานะยาง",
+        "state": {
+          "normal": "ปกติ",
+          "insufficient": "ลมอ่อน",
+          "incompatible": "ยังไม่ได้ตั้งค่า",
+          "under_inflated": "ลมยางต่ำ"
+        }
+      },
+      "tyre_rr_state": {
+        "name": "หลังขวา สถานะยาง",
+        "state": {
+          "normal": "ปกติ",
+          "insufficient": "ลมอ่อน",
+          "incompatible": "ยังไม่ได้ตั้งค่า",
+          "under_inflated": "ลมยางต่ำ"
+        }
       }
     },
     "binary_sensor": {
@@ -185,6 +224,9 @@
       },
       "door_rear_right": {
         "name": "ประตูหลังขวา"
+      },
+      "ac_compressor": {
+        "name": "คอมแอร์"
       }
     },
     "lock": {
