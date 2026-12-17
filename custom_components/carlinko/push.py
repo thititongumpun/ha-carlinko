@@ -69,8 +69,10 @@ class PushSocket:
                 await self._session()
             except Exception as err:  # noqa: BLE001 - polling must never be affected
                 _LOGGER.debug("push socket %s: %r", self._sn, err)
-            delay = next_delay(delay, time.monotonic() - started)
+            if time.monotonic() - started >= WS_STABLE_S:
+                delay = WS_BACKOFF_MIN_S
             await asyncio.sleep(delay)
+            delay = next_delay(delay, 0)  # double for the next failure
 
     async def _session(self) -> None:
         token = self._api.token

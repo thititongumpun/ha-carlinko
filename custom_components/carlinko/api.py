@@ -572,6 +572,10 @@ def fix_location(prev: dict | None, loc: dict, elapsed_s: float) -> dict | None:
     return loc
 
 
+# frame_ok reads up to wltc_range (b68-69): a shorter push would blank the car, not update it
+PUSH_BLOB_MIN_HEX = 70 * 2
+
+
 def push_blob(text: str) -> str | None:
     """Hex blob of an unprompted WebSocket push, else None."""
     try:
@@ -580,7 +584,8 @@ def push_blob(text: str) -> str | None:
         return None
     if not isinstance(msg, dict) or msg.get("action") != 6 or msg.get("msg") != WS_PUSH_MSG:
         return None
-    return msg["data"] if isinstance(msg.get("data"), str) else None
+    data = msg.get("data")
+    return data if isinstance(data, str) and len(data) >= PUSH_BLOB_MIN_HEX else None
 
 
 def merge_push(prev: dict | None, blob: str, tpms_scale: float) -> dict:

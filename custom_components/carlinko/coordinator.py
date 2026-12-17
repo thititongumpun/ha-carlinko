@@ -73,7 +73,7 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
     def _device_sn(self, row: dict) -> str | None:
         return row.get("deviceId") or row.get("deviceSn")
 
-    def _accept(self, vid: str, prev: dict | None, state: dict) -> dict:
+    def _accept(self, vid: str, prev: dict | None, state: dict, *, count: bool = True) -> dict:
         """Judge a decoded frame (polled or pushed); a rejected wake-up frame keeps the previous state."""
         now = time.monotonic()
         if frame_ok(prev, state, now - self._state_at.get(vid, now), self._rejects.get(vid, 0)):
@@ -82,8 +82,9 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
             if prev is None or state.get("raw") != prev.get("raw"):
                 self._state_at[vid] = now
             return state
-        self._rejects[vid] = self._rejects.get(vid, 0) + 1
-        _LOGGER.debug("rejected wake-up frame for %s (%d in a row): %s", vid, self._rejects[vid], state.get("raw"))
+        if count:  # only the 60 s poll advances the escape; a push burst must not pass it in seconds
+            self._rejects[vid] = self._rejects.get(vid, 0) + 1
+        _LOGGER.debug("rejected wake-up frame for %s (%d in a row): %s", vid, self._rejects.get(vid, 0), state.get("raw"))
         return dict(prev)
 
     async def _async_update_data(self) -> dict[str, dict]:
@@ -173,7 +174,7 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
             _LOGGER.debug("bad push for %s: %s", vid, err)
             return
         # shortcut: a push landing mid-poll is overwritten by that poll's older frame; fix if users see flicker
-        state = self._accept(vid, cur, state)
+        state = self._accept(vid, cur, state, count=False)
         state["last_push"] = dt_util.utcnow()
         entry["state"] = state
         self.async_update_listeners()

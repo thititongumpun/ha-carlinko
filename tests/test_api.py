@@ -604,6 +604,8 @@ def test_push_blob_only_unprompted():
     assert push_blob(json.dumps({"action": 0, "msg": "来新消息了", "data": LIVE})) is None
     assert push_blob(json.dumps({"action": 6, "msg": "来新消息了", "data": 5})) is None
     assert push_blob("not json") is None and push_blob("[1]") is None
+    for short in ("", LIVE[:20]):  # too short to carry the fields frame_ok judges
+        assert push_blob(json.dumps({"action": 6, "msg": "来新消息了", "data": short})) is None
 
 
 def test_merge_push_keeps_poll_only_fields():
