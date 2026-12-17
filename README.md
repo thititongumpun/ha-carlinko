@@ -245,7 +245,7 @@ Resolution is one raw count, i.e. about 0.2 psi on the C5 and 0.26 psi on the Ti
 - **Seat ventilation and quick cool** are gated on the car's own capability list but the blob byte
   offsets behind the seat levels come from another project's capture and are not yet confirmed on an
   Omoda C5. The command side should work; the reported level may be wrong. Reports welcome.
-- **Untested commands (v0.0.32).** Seat heating, windshield and steering-wheel heating, air purifier,
+- **Untested commands.** Seat heating, windshield and steering-wheel heating, air purifier,
   sunshade, rear defog, engine on / off, A/C level and quick heat come from another project's static
   decode and have not been tried on any car. Each appears only where the car's capability list says it
   has the feature (an Omoda C5 shows quick heat only).
