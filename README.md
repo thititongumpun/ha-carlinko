@@ -51,9 +51,9 @@ tooling to pin it down.
 
 - **Telemetry** every 60 s: battery %, range, odometer, speed, 12 V battery, consumption, WLTC range
 - **Charging**: status, AC/DC mode, power, time remaining, plugged-in and charging flags
-- **Tyres**: pressure and temperature for all four corners, decoded from the telemetry blob
-- **Body**: door lock state, doors (all four, individually), tailgate, windows, sunroof, A/C, high-voltage (car on) state, cloud online
-- **Controls**: lock / unlock, A/C on / off, A/C temperature, defog, quick cool, seat ventilation, windows open / close / vent, tailgate, sunroof, find car, stop charging
+- **Tyres**: pressure and temperature for all four corners, decoded from the telemetry blob; a per-wheel status on cars with indirect TPMS
+- **Body**: door lock state, doors (all four, individually), tailgate, windows, sunroof, A/C, A/C compressor, high-voltage (car on) state, cloud online; engine RPM on plug-in hybrids
+- **Controls**: lock / unlock, A/C on / off, A/C temperature, A/C level, defog, rear defog, quick cool, quick heat, seat ventilation and heating, windshield and steering-wheel heating, air purifier, sunshade, engine on / off (plug-in hybrids), windows open / close / vent, tailgate, sunroof, find car, stop charging
 - **Only the entities your car has.** `/user/vehicle` publishes a per-model capability list, and
   every optional entity is gated on it — no sunroof cover on a car without a sunroof, no seat vent
   select on a car without ventilated seats
@@ -124,7 +124,7 @@ and sign in with the other account. Entities, history and dashboards are kept.
 
 ## Lovelace card
 
-Add the resource once: Settings → Dashboards → ⋮ → Resources → `/carlinko/carlinko-card.js?v=0.0.30`, type **JavaScript module**. Then:
+Add the resource once: Settings → Dashboards → ⋮ → Resources → `/carlinko/carlinko-card.js?v=0.0.31`, type **JavaScript module**. Then:
 
 ```yaml
 type: custom:carlinko-card
@@ -139,15 +139,15 @@ Options, a sections-view example and a full Thai dashboard (Mushroom + ApexChart
 
 | Platform | Entities |
 |---|---|
-| Sensor | battery, range, odometer, speed, 12 V battery voltage, energy consumption (negative while regenerating), rated range (WLTC), charging power, charging time remaining, charging status, charging mode, charge target (estimated), last charge (end %, with start % and times as attributes), A/C target temperature, distance until service, days until service, next service, tyre pressure ×4, tyre temperature ×4; plug-in hybrids also get fuel %, fuel range, total range (EV + fuel) and fuel consumption |
-| Binary sensor | charging, cable connected, door open (any), driver / passenger / rear-left / rear-right door, tailgate open, windows open, air conditioning, high-voltage system (car on), online |
+| Sensor | battery, range, odometer, speed, 12 V battery voltage, energy consumption (negative while regenerating), rated range (WLTC), charging power, charging time remaining, charging status, charging mode, charge target (estimated), last charge (end %, with start % and times as attributes), A/C target temperature, distance until service, days until service, next service, tyre pressure ×4, tyre temperature ×4, tyre status ×4 (indirect TPMS only); plug-in hybrids also get fuel %, fuel range, total range (EV + fuel), fuel consumption and engine RPM |
+| Binary sensor | charging, cable connected, door open (any), driver / passenger / rear-left / rear-right door, tailgate open, windows open, air conditioning, A/C compressor, high-voltage system (car on), online |
 | Lock | door lock |
-| Switch | air conditioning, defog |
+| Switch | air conditioning, defog, rear window defog, windshield heating, steering-wheel heating, air purifier, sunshade (on = open), engine (plug-in hybrids) |
 | Number | A/C temperature (15–31 °C, cars that report `SetTemperature`), service settings |
-| Select | seat ventilation, per seat (off / level 1-3); charge limit (80 / 90 / 100 %), cars whose app has the slider (`socUpperLimit`) |
+| Select | seat ventilation and seat heating, per seat (off / level 1-3); A/C level (low / high); charge limit (80 / 90 / 100 %), cars whose app has the slider (`socUpperLimit`) |
 | Event | vehicle notices (charging started / finished, door open, door unlocked, lights on), fired as they arrive |
 | Cover | windows, tailgate, sunroof (open / close / tilt) |
-| Button | find car, open windows, close windows, vent windows, quick cool, stop charging |
+| Button | find car, open windows, close windows, vent windows, quick cool, quick heat, stop charging |
 | Device tracker | location (+ `address` attribute) |
 | Image | vehicle image |
 | Number (config) | last service odometer, service interval km, service interval days, charge estimate calibration |
@@ -230,9 +230,11 @@ Resolution is one raw count, i.e. about 0.2 psi on the C5 and 0.26 psi on the Ti
 - **Seat ventilation and quick cool** are gated on the car's own capability list but the blob byte
   offsets behind the seat levels come from another project's capture and are not yet confirmed on an
   Omoda C5. The command side should work; the reported level may be wrong. Reports welcome.
-- **No heating entities.** Seat heaters, windshield and steering-wheel heat and quick-heat are
-  decoded but not exposed — this is a Thailand-first integration. The opcodes are kept in `const.py`;
-  [open an issue](https://github.com/thititongumpun/ha-carlinko/issues) if you are somewhere cold.
+- **Untested commands (v0.0.31).** Seat heating, windshield and steering-wheel heating, air purifier,
+  sunshade, rear defog, engine on / off, A/C level and quick heat come from another project's static
+  decode and have not been tried on any car. Each appears only where the car's capability list says it
+  has the feature (an Omoda C5 shows quick heat only).
+  [Open an issue](https://github.com/thititongumpun/ha-carlinko/issues) if one works or fails.
 - **T-Box firmware 2.3.1_051A01R+ (Nov 2026)** rejects plain commands; since v0.0.18 they are AES-encrypted like app 1.14.10 does (scheme from [openlinko](https://github.com/GodrezJr2/openlinko)), falling back to plain for older firmware.
 - A frame the car sends while waking up (battery, range or odometer suddenly 0) is ignored and the last good reading kept. Location fixes with a shifted decimal point are repaired or skipped. Within 18° of longitude 0° (most of Europe and Africa) or within 9° of the equator (southern Thailand such as Phuket and Hat Yai, Malaysia, Singapore, Indonesia), a sudden long jump may keep showing the old location until enough time has passed to cover it.
 - The API is forced to IPv4 because it misbehaves over IPv6 on some ISPs.
@@ -241,7 +243,7 @@ Resolution is one raw count, i.e. about 0.2 psi on the C5 and 0.26 psi on the Ti
 
 ## Troubleshooting
 
-A command the car refuses now fails in Home Assistant with the car's reason (e.g. *key detected inside the car*, *no operation permission*) for every command, using the full list of known car refusal codes (door open, not in P, trunk open, low charge, ...) instead of silently doing nothing.
+When the car refuses a command, Home Assistant shows the car's reason instead of silently doing nothing, for example *key detected inside the car*, *no operation permission*, *door open*, *not in P* or *low charge*.
 
 For more detail, turn on debug logging: **Settings → Devices & services → CarLinko → ⋮ → Enable debug logging**, press the control, then **Disable debug logging** to download the log. Or in `configuration.yaml`:
 
