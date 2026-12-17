@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from datetime import timedelta
 
 from homeassistant.config_entries import ConfigEntry
@@ -12,7 +13,14 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import CarlinkoApi, CarlinkoAuthError, CarlinkoError, caps, last_charge
+from .api import (
+    CarlinkoApi,
+    CarlinkoAuthError,
+    CarlinkoError,
+    caps,
+    fix_location,
+    last_charge,
+)
 from .const import CONF_TOKEN, DOMAIN, LOCATE_EVERY, SCAN_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
@@ -31,6 +39,7 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
         )
         self.api = api
         self._tick = 0
+        self._fix_at: dict[str, float] = {}  # monotonic time of each car's last accepted fix
 
     async def _reverse_geocode(self, loc: dict, prev: dict) -> str | None:
         """CarLinko returns no address in some regions (TH); fall back to Nominatim.
@@ -101,9 +110,17 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
                         except CarlinkoError as err:
                             _LOGGER.debug("locate failed for %s: %s", vid, err)
                         else:
-                            if not location.get("address"):
-                                prev = (self.data or {}).get(vid, {}).get("location") or {}
-                                location["address"] = await self._reverse_geocode(location, prev)
+                            prev = (self.data or {}).get(vid, {}).get("location")
+                            now = time.monotonic()
+                            fixed = fix_location(prev, location, now - self._fix_at.get(vid, now))
+                            if fixed is None:
+                                _LOGGER.debug("dropped shifted location for %s: %s", vid, location)
+                                location = prev
+                            else:
+                                location = fixed
+                                self._fix_at[vid] = now
+                                if not location.get("address"):
+                                    location["address"] = await self._reverse_geocode(location, prev or {})
 
                 data[vid] = {"vehicle": row, "state": state, "location": location, "notices": notices}
         except CarlinkoAuthError as err:

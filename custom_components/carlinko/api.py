@@ -11,6 +11,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import os
 import re
 import time
@@ -458,6 +459,55 @@ def control_verdict(opcode: str, reply: str) -> tuple[bool, str | None]:
         return False, NO_PERMISSION
     reason = _REFUSALS.get(res)
     return False, reason or f"car refused (code 0x{res})"
+
+
+# The cloud sometimes drops a digit before the decimal point (openlinko logger.py _loc_shift_fix/_loc_gate).
+LOC_REPAIR_KM = 500  # only repair jumps this long, so a real drive near lat 0 / lng 0 is never "repaired"
+LOC_VMAX_KMH = 200
+LOC_SLACK_KM = 2.0
+_LOC_SHIFTS = ((0, 10), (0, 100), (1, 10), (1, 100))  # (lat=0 / lng=1, multiplier)
+
+
+def _km(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Haversine distance in km."""
+    la1, lo1, la2, lo2 = map(math.radians, (*a, *b))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 2 * 6371.0088 * math.asin(math.sqrt(h))
+
+
+def fix_location(prev: dict | None, loc: dict, elapsed_s: float) -> dict | None:
+    """Repair a fix with a shifted decimal point, or None to drop it and keep `prev`.
+
+    `elapsed_s` is the time since the last accepted fix, so repeated drops widen the
+    allowance and the location cannot freeze forever.
+    """
+    if prev is None:
+        # shortcut: a first fix is not checked (openlinko re-reads it 45 s later), add a confirm read if a shifted first fix is ever reported
+        return loc
+    try:
+        a = (float(prev.get("lat")), float(prev.get("lng")))
+        p = (float(loc.get("lat")), float(loc.get("lng")))
+    except (TypeError, ValueError):
+        return loc
+    d = _km(a, p)
+    allow = LOC_VMAX_KMH * max(elapsed_s, 0) / 3600 + LOC_SLACK_KM
+    if d > LOC_REPAIR_KM:
+        cands = []
+        for i, k in _LOC_SHIFTS:
+            q = list(p)
+            q[i] = round(q[i] * k, 6)
+            if abs(q[0]) > 90 or abs(q[1]) > 180:
+                continue
+            dq = _km(a, (q[0], q[1]))
+            if dq <= allow and dq * 10 < d:
+                cands.append((dq, q))
+        if cands:
+            q = min(cands)[1]
+            # the cloud's address was geocoded from the wrong place
+            return {**loc, "lat": q[0], "lng": q[1], "address": None}
+    if (abs(p[1]) <= 18 or abs(p[0]) <= 9) and d > allow:  # the bands a shifted value falls into
+        return None
+    return loc
 
 
 class CarlinkoApi:

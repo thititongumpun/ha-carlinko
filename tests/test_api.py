@@ -20,6 +20,7 @@ from carlinko.api import (
     charge_target,
     control_verdict,
     encrypt_control,
+    fix_location,
     last_charge,
     notice_time,
     parse_blob,
@@ -432,3 +433,22 @@ def test_locate_asks_for_the_address():
     api = _Api(None, "a", "p")
     assert asyncio.run(api.locate("SN"))["address"] == "Bangkok"
     assert api.body["showAddress"] == 0  # inverted flag: 0 returns the address
+
+
+def test_fix_location_repairs_or_drops_shifted_coordinates():
+    kl = {"lat": 3.14, "lng": 101.69, "address": "KL"}
+    q = lambda lat, lng: {"lat": lat, "lng": lng, "address": "x"}  # noqa: E731
+    assert fix_location(None, q(3.14, 10.169), 900) == q(3.14, 10.169)            # first fix: as-is
+    assert fix_location(kl, q(3.14, 10.169), 900) == {"lat": 3.14, "lng": 101.69, "address": None}  # lng/10
+    assert fix_location(kl, q(3.14, 1.0169), 900)["lng"] == 101.69                 # lng/100
+    south = {"lat": 6.12, "lng": 100.3, "address": "s"}
+    assert fix_location(south, q(0.612, 100.3), 900)["lat"] == 6.12                # lat/10
+    assert fix_location({"lat": 7.0, "lng": 100.47}, q(7.01, 100.47), 900) == q(7.01, 100.47)  # real low-lat fix kept
+    assert fix_location(kl, q(0.5, 5.0), 900) is None                              # in band, no fit: drop
+    assert fix_location(kl, q(0.314, 101.69), 900) is None                         # lat/10 under 500 km: drop, not kept
+    assert fix_location(kl, {"lat": "3.14", "lng": "10.169"}, 900)["lng"] == 101.69  # string coords from the cloud
+    assert fix_location(kl, q("x", 1), 900) == q("x", 1)                           # unparseable: untouched
+    bkk = {"lat": 13.75, "lng": 100.5}
+    assert fix_location(bkk, q(1.35, 103.82), 900) is None                         # real 1380 km move, 15 min: drop...
+    assert fix_location(bkk, q(1.35, 103.82), 8 * 3600) == q(1.35, 103.82)         # ...accepted once time allows it
+    assert fix_location(kl, q(None, None), 900) == q(None, None)
