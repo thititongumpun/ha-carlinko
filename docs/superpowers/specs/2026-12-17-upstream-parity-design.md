@@ -161,3 +161,12 @@ Sunshade `742800/742801`, rear defog `742900/742901`.
   present in the frame instead.
 - Entity types (switch vs select vs cover) where the levels are unclear.
 - The precise coordinate-repair rule and watchdog timeout.
+
+## Deferred from the v0.0.30 build reviews (pick up in v0.0.31+)
+
+- Card: `src/carlinko-card.ts` "used today" = driven × consumption, so it goes negative now that consumption is negative while regenerating.
+- `_fix_at` / `_state_at` advance on a repeated stale cloud value; after a coverage gap a real move is dropped (in the bands) or 3 frames rejected. Advance only when the value changed.
+- Concurrent poll + command on a stale token each log in (bounded by the cap); an `asyncio.Lock` around `_relogin` is the next hardening.
+- Tests: a failed automatic login still counts; `_LoginFails` should assert "login limit" is absent; coordinator wiring of `fix_location`/`frame_ok` is untested (HA-free suite).
+- A repaired fix returns floats while an untouched one keeps the cloud's strings → one extra Nominatim call.
+- README/en.ts troubleshooting sentence reads awkwardly after the inserted refusal-code clause.
