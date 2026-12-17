@@ -165,7 +165,9 @@ Sunshade `742800/742801`, rear defog `742900/742901`.
 ## Deferred from the v0.0.30 build reviews (pick up in v0.0.31+)
 
 Status after v0.0.31: all done except the coordinator wiring tests, which stay deferred because the
-suite is HA-free.
+suite is HA-free, and the `_fix_at` half of the timer item: the Fable review showed that holding that
+clock while parked lets a shifted fix pass after about 2 h (KL, Singapore), so it restarts on every
+accepted fix again. `_state_at` still advances only on a changed frame.
 
 - Card: `src/carlinko-card.ts` "used today" = driven × consumption, so it goes negative now that consumption is negative while regenerating.
 - `_fix_at` / `_state_at` advance on a repeated stale cloud value; after a coverage gap a real move is dropped (in the bands) or 3 frames rejected. Advance only when the value changed.

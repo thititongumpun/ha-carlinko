@@ -134,8 +134,9 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
                                 location = prev
                             else:
                                 location = fixed
-                                if prev is None or not _same_place(fixed, prev):  # a repeated fix keeps the clock
-                                    self._fix_at[vid] = now
+                                # restart on every accepted fix, repeats included: holding the clock while
+                                # parked would let a shifted fix pass the distance check after a few hours
+                                self._fix_at[vid] = now
                                 if not location.get("address"):
                                     location["address"] = await self._reverse_geocode(location, prev or {})
 
