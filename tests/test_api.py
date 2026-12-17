@@ -462,7 +462,7 @@ def test_login_cap_counts_automatic_attempts_only():
     now = __import__("time").monotonic()
     api = _FakeApi(["SN__74010044"])
     api._logins_at = [now] * 6                        # cap spent: 0x44 on an old token does not log in
-    with pytest.raises(CarlinkoError, match="not authorised"):
+    with pytest.raises(CarlinkoError, match="not authorised.*login limit"):
         asyncio.run(api.remote_control("1", "SN", "740100"))
     assert api.logins == 0
 
@@ -517,6 +517,7 @@ def test_frame_ok_rejects_wake_up_frames():
     assert frame_ok({**prev, "wltc_range": 0}, {**prev, "wltc_range": 0}, 60, 0)   # always-0 field: not frozen
     assert frame_ok(prev, {**prev, "range_km": None}, 60, 0)                 # short blob: not judged
     assert not frame_ok(prev, {**prev, "odometer": 0}, 60, 0)                # odometer 0 / going down
+    assert frame_ok({**prev, "odometer": 0}, prev, 60, 0)                    # 0 baseline (wake-up) never judges
     assert not frame_ok(prev, {**prev, "odometer": 11999}, 60, 0)
     assert frame_ok(prev, {**prev, "odometer": 12054}, 60, 0)                # 250 km/h * 60 s + 50 = 54.2 km
     assert not frame_ok(prev, {**prev, "odometer": 12055}, 60, 0)

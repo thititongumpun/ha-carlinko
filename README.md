@@ -234,7 +234,7 @@ Resolution is one raw count, i.e. about 0.2 psi on the C5 and 0.26 psi on the Ti
   decoded but not exposed — this is a Thailand-first integration. The opcodes are kept in `const.py`;
   [open an issue](https://github.com/thititongumpun/ha-carlinko/issues) if you are somewhere cold.
 - **T-Box firmware 2.3.1_051A01R+ (Nov 2026)** rejects plain commands; since v0.0.18 they are AES-encrypted like app 1.14.10 does (scheme from [openlinko](https://github.com/GodrezJr2/openlinko)), falling back to plain for older firmware.
-- A frame the car sends while waking up (battery, range or odometer suddenly 0) is ignored and the last good reading kept. Location fixes with a shifted decimal point are repaired or skipped. Near longitude 0° (W Europe, W Africa) or the equator, a sudden long jump may keep showing the old location until enough time has passed to cover it.
+- A frame the car sends while waking up (battery, range or odometer suddenly 0) is ignored and the last good reading kept. Location fixes with a shifted decimal point are repaired or skipped. Within 18° of longitude 0° (most of Europe and Africa) or within 9° of the equator (southern Thailand such as Phuket and Hat Yai, Malaysia, Singapore, Indonesia), a sudden long jump may keep showing the old location until enough time has passed to cover it.
 - The API is forced to IPv4 because it misbehaves over IPv6 on some ISPs.
 - **Only the Omoda C5 EV (Thailand) is verified.** Other CarLinko cars are expected to work; see [Will it work with my car?](#will-it-work-with-my-car).
 - Unofficial, reverse-engineered API, not affiliated with CarLinko, Chery, Omoda, Jaecoo or Lepas. Use at your own risk; a CarLinko app update can break it.

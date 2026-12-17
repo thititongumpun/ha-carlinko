@@ -268,7 +268,7 @@ def frame_ok(prev: dict | None, new: dict, elapsed_s: float, rejects: int) -> bo
         if prev.get(k) and new.get(k) == 0:
             return False
     old, odo = prev.get("odometer"), new.get("odometer")
-    if old is not None and odo is not None:
+    if old and odo is not None:  # a 0 baseline (wake-up frame) never judges; a drop to 0 still fails
         if odo < old or odo > old + MAX_SPEED_KMH * max(elapsed_s, 0) / 3600 + ODOMETER_MARGIN_KM:
             return False
     return True
@@ -831,9 +831,12 @@ class CarlinkoApi:
                     # an old token keeps reading telemetry but the T-Box answers 0x44 until a new
                     # login; 0x44 means nothing actuated, so one resend cannot double the command
                     _LOGGER.debug("control %s: 0x44 on an old session, logging in once and resending", opcode)
+                    capped = CarlinkoError(f"{opcode}: {reason} (automatic login limit reached; try again later)")
                     try:
-                        await self._relogin(CarlinkoError(f"{opcode}: {reason}"))
+                        await self._relogin(capped)
                     except CarlinkoError as err:
+                        if err is capped:  # _relogin raises the passed error only when the cap refused
+                            raise
                         _LOGGER.debug("re-login after 0x44 failed: %s", err)
                         raise CarlinkoError(f"{opcode}: {reason}") from err
                     reply = await self._post_control(vehicle_id, device_sn, data)

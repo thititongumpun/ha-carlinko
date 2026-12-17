@@ -185,7 +185,7 @@ export default {
       '<strong>Seat ventilation and quick cool</strong> are gated on the capability list, but the reported seat level may be wrong on an Omoda C5. The command side should work.',
       '<strong>No heating entities.</strong> Seat, windshield and steering-wheel heat are decoded but not exposed; this is a Thailand-first integration. Open an issue if you are somewhere cold.',
       '<strong>T-Box firmware 2.3.1_051A01R+ (Nov 2026)</strong> rejects plain commands. Since v0.0.18 they are AES-encrypted like the app does, falling back to plain for older firmware.',
-      'A frame the car sends while waking up (battery, range or odometer suddenly 0) is ignored and the last good reading kept. Location fixes with a shifted decimal point are repaired or skipped. Near longitude 0° (W Europe, W Africa) or the equator, a sudden long jump may keep showing the old location until enough time has passed to cover it.',
+      'A frame the car sends while waking up (battery, range or odometer suddenly 0) is ignored and the last good reading kept. Location fixes with a shifted decimal point are repaired or skipped. Within 18° of longitude 0° (most of Europe and Africa) or within 9° of the equator (southern Thailand such as Phuket and Hat Yai, Malaysia, Singapore, Indonesia), a sudden long jump may keep showing the old location until enough time has passed to cover it.',
       'The API is forced to IPv4 because it misbehaves over IPv6 on some ISPs.',
     ],
     troubleTitle: 'Troubleshooting',
