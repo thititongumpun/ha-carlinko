@@ -74,7 +74,7 @@ export default {
       ['Only what your car has', 'The account API publishes a per-model capability list and every optional entity is gated on it: no sunroof cover on a car without a sunroof.'],
       ['Location', 'GPS device tracker every 15 min with a street address (OpenStreetMap fallback). Works even if your app build has no map screen.'],
       ['Service reminder', 'Set last service odometer and date on the device page; get km and days until service, and an overdue state.'],
-      ['Sessions', 'Token persisted across restarts (CarLinko allows one session per account), automatic re-login, re-auth flow.'],
+      ['Sessions', 'Token persisted across restarts (CarLinko allows one session per account), automatic re-login (at most 6 an hour, so a fault cannot get the account blocked), re-auth flow.'],
       ['Vehicle image', 'The CDN render of your exact car, as an <code>image</code> entity.'],
     ],
     shots: [
@@ -158,7 +158,7 @@ export default {
     intro: 'Optional entities only appear when your car’s capability list says it has the feature.',
     head: ['Platform', 'Entities'],
     rows: [
-      ['Sensor', 'battery, range, odometer, speed, 12 V battery voltage, energy consumption, rated range (WLTC), charging power, charging time remaining, charging status, charging mode, charge target (estimated), A/C target temperature, distance until service, days until service, next service, tyre pressure ×4, tyre temperature ×4'],
+      ['Sensor', 'battery, range, odometer, speed, 12 V battery voltage, energy consumption (negative while regenerating), rated range (WLTC), charging power, charging time remaining, charging status, charging mode, charge target (estimated), A/C target temperature, distance until service, days until service, next service, tyre pressure ×4, tyre temperature ×4'],
       ['Binary sensor', 'charging, cable connected, door open (any), driver / passenger / rear-left / rear-right door, tailgate open, air conditioning, high-voltage system (car on), online'],
       ['Lock', 'door lock'],
       ['Switch', 'air conditioning, defog'],
@@ -185,11 +185,12 @@ export default {
       '<strong>Seat ventilation and quick cool</strong> are gated on the capability list, but the reported seat level may be wrong on an Omoda C5. The command side should work.',
       '<strong>No heating entities.</strong> Seat, windshield and steering-wheel heat are decoded but not exposed; this is a Thailand-first integration. Open an issue if you are somewhere cold.',
       '<strong>T-Box firmware 2.3.1_051A01R+ (Nov 2026)</strong> rejects plain commands. Since v0.0.18 they are AES-encrypted like the app does, falling back to plain for older firmware.',
+      'A frame the car sends while waking up (battery, range or odometer suddenly 0) is ignored and the last good reading kept. Location fixes with a shifted decimal point are repaired or skipped. Near longitude 0° (W Europe, W Africa) or the equator, a sudden long jump may keep showing the old location until enough time has passed to cover it.',
       'The API is forced to IPv4 because it misbehaves over IPv6 on some ISPs.',
     ],
     troubleTitle: 'Troubleshooting',
     trouble: [
-      'A command the car refuses fails in Home Assistant with the car’s reason (e.g. <em>key detected inside the car</em>, <em>no operation permission</em>) instead of silently doing nothing.',
+      'A command the car refuses fails in Home Assistant with the car’s reason (e.g. <em>key detected inside the car</em>, <em>no operation permission</em>) for every command, using the full list of known car refusal codes (door open, not in P, trunk open, low charge, ...) instead of silently doing nothing.',
       '<strong>“No operation permission” (reply ends in <code>44</code>)</strong> means the car’s T-Box does not trust the account Home Assistant uses. An old login token can cause the same reply, so the integration first logs in again and resends the command once. If it still fails, re-share the car; see <a href="#account">Owner account or shared account</a>.',
       'For detail, use <strong>Settings → Devices &amp; services → CarLinko → ⋮ → Enable debug logging</strong>, press the control, then <strong>Disable debug logging</strong> to download the log. Or in <code>configuration.yaml</code>:',
     ],

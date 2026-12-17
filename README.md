@@ -64,7 +64,7 @@ tooling to pin it down.
 - **Service reminder**: last service odometer / date + intervals on the device page → km and days until service, overdue state
 - **Lovelace card** `custom:carlinko-card` (car image, battery ring, range, state, quick actions, driven today / week / month, efficiency, tyre grid), plus a full Thai dashboard example
 - **English and Thai** translations for the setup flow, every entity, and enum states
-- Token persisted across restarts (CarLinko allows one session per account), automatic re-login, re-auth flow
+- Token persisted across restarts (CarLinko allows one session per account), automatic re-login (at most 6 an hour, so a fault cannot get the account blocked), re-auth flow
 - No extra Python dependencies
 
 ## Installation
@@ -139,7 +139,7 @@ Options, a sections-view example and a full Thai dashboard (Mushroom + ApexChart
 
 | Platform | Entities |
 |---|---|
-| Sensor | battery, range, odometer, speed, 12 V battery voltage, energy consumption, rated range (WLTC), charging power, charging time remaining, charging status, charging mode, charge target (estimated), last charge (end %, with start % and times as attributes), A/C target temperature, distance until service, days until service, next service, tyre pressure ×4, tyre temperature ×4; plug-in hybrids also get fuel %, fuel range, total range (EV + fuel) and fuel consumption |
+| Sensor | battery, range, odometer, speed, 12 V battery voltage, energy consumption (negative while regenerating), rated range (WLTC), charging power, charging time remaining, charging status, charging mode, charge target (estimated), last charge (end %, with start % and times as attributes), A/C target temperature, distance until service, days until service, next service, tyre pressure ×4, tyre temperature ×4; plug-in hybrids also get fuel %, fuel range, total range (EV + fuel) and fuel consumption |
 | Binary sensor | charging, cable connected, door open (any), driver / passenger / rear-left / rear-right door, tailgate open, windows open, air conditioning, high-voltage system (car on), online |
 | Lock | door lock |
 | Switch | air conditioning, defog |
@@ -234,13 +234,14 @@ Resolution is one raw count, i.e. about 0.2 psi on the C5 and 0.26 psi on the Ti
   decoded but not exposed — this is a Thailand-first integration. The opcodes are kept in `const.py`;
   [open an issue](https://github.com/thititongumpun/ha-carlinko/issues) if you are somewhere cold.
 - **T-Box firmware 2.3.1_051A01R+ (Nov 2026)** rejects plain commands; since v0.0.18 they are AES-encrypted like app 1.14.10 does (scheme from [openlinko](https://github.com/GodrezJr2/openlinko)), falling back to plain for older firmware.
+- A frame the car sends while waking up (battery, range or odometer suddenly 0) is ignored and the last good reading kept. Location fixes with a shifted decimal point are repaired or skipped. Near longitude 0° (W Europe, W Africa) or the equator, a sudden long jump may keep showing the old location until enough time has passed to cover it.
 - The API is forced to IPv4 because it misbehaves over IPv6 on some ISPs.
 - **Only the Omoda C5 EV (Thailand) is verified.** Other CarLinko cars are expected to work; see [Will it work with my car?](#will-it-work-with-my-car).
 - Unofficial, reverse-engineered API, not affiliated with CarLinko, Chery, Omoda, Jaecoo or Lepas. Use at your own risk; a CarLinko app update can break it.
 
 ## Troubleshooting
 
-A command the car refuses now fails in Home Assistant with the car's reason (e.g. *key detected inside the car*, *no operation permission*) instead of silently doing nothing.
+A command the car refuses now fails in Home Assistant with the car's reason (e.g. *key detected inside the car*, *no operation permission*) for every command, using the full list of known car refusal codes (door open, not in P, trunk open, low charge, ...) instead of silently doing nothing.
 
 For more detail, turn on debug logging: **Settings → Devices & services → CarLinko → ⋮ → Enable debug logging**, press the control, then **Disable debug logging** to download the log. Or in `configuration.yaml`:
 
