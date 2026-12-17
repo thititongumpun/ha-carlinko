@@ -9,12 +9,13 @@ from typing import Any, Mapping
 import aiohttp
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_PASSWORD, CONF_REGION
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import CarlinkoApi, CarlinkoAuthError, CarlinkoError
-from .const import CONF_ACCOUNT, CONF_TOKEN, DEFAULT_REGION, DOMAIN, REGIONS
+from .const import CONF_ACCOUNT, CONF_REALTIME, CONF_TOKEN, DEFAULT_REGION, DOMAIN, REGIONS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -31,6 +32,11 @@ class CarlinkoConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for CarLinko."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: Any) -> "CarlinkoOptionsFlow":
+        return CarlinkoOptionsFlow()
 
     async def _validate(self, data: dict[str, Any]) -> tuple[str | None, dict[str, str]]:
         """Try to log in with the given data. Returns (token, errors)."""
@@ -134,4 +140,18 @@ class CarlinkoConfigFlow(ConfigFlow, domain=DOMAIN):
         )
         return self.async_show_form(
             step_id="reauth_confirm", data_schema=schema, errors=errors
+        )
+
+
+class CarlinkoOptionsFlow(OptionsFlow):
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(
+                data={**self.config_entry.options, CONF_REALTIME: user_input[CONF_REALTIME]}
+            )
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {vol.Required(CONF_REALTIME, default=self.config_entry.options.get(CONF_REALTIME, False)): bool}
+            ),
         )

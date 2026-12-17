@@ -430,5 +430,16 @@
         }
       }
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Realtime updates (unencrypted connection)",
+        "description": "Also listen for live updates from CarLinko over a WebSocket. Polling every 60 s continues either way. CarLinko serves this connection without encryption, so your login token travels in plain text.",
+        "data": {
+          "realtime": "Realtime updates"
+        }
+      }
+    }
   }
 }
