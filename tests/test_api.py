@@ -409,3 +409,12 @@ def test_last_charge():
     now = last_charge([_n("2026-11-22 01:32:00", NOTICE_START)])
     assert now["end_soc"] is None and now["start_soc"] == 45.0
     assert last_charge([]) is None
+
+
+def test_parse_blob_consumption_12bit_and_regen():
+    assert parse_blob(LIVE)["consumption"] == 13.6  # b54-55 = 00 88, unchanged
+    assert parse_blob(_patch(LIVE, 54, "0FFF"))["consumption"] == 409.5  # 12-bit, not u8(55)
+    assert parse_blob(_patch(LIVE, 54, "1388"))["consumption"] == -9.6  # nibble 1: regen, minus 100
+    assert parse_blob(_patch(LIVE, 54, "2088"))["consumption"] == 13.6  # other nibbles: no sign
+    assert parse_blob(LIVE[:110])["consumption"] is None  # 55 bytes: b55 missing
+    assert parse_blob("7700")["consumption"] is None

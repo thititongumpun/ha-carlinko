@@ -203,7 +203,11 @@ def parse_blob(hex_str: str, tpms_scale: float = TPMS_SCALE) -> dict[str, Any]:
     out["ac_temp"] = (t - 0x80) / 2 if out["ac_temp_half"] else None if t is None or t >= 0x80 else t
     out["battery_pct"] = u8(28)
     out["range_km"] = u16(29)
-    out["consumption"] = scale(u8(55), 0.1, 1)
+    # 12 bits in b54-55; high nibble 1 = regen, minus 100 (jebentancour blob.py:194-198)
+    cv = u16(54)
+    out["consumption"] = (
+        None if cv is None else round((cv & 0x0FFF) * 0.1 - (100 if cv >> 12 == 1 else 0), 1)
+    )
     out["charge_mode"] = u8(56)
     state = u8(57)
     out["charge_state"] = state
