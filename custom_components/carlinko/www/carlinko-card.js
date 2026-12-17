@@ -4,9 +4,9 @@ function wt(i, t = !0) {
 function $t(i, t, e) {
   return i === "charging" ? "charging" : t > 0 || e ? "driving" : "parked";
 }
-const nt = 864e5, F = (i) => new Date(i.getFullYear(), i.getMonth(), i.getDate()).getTime();
+const nt = 864e5, D = (i) => new Date(i.getFullYear(), i.getMonth(), i.getDate()).getTime();
 function St(i, t = /* @__PURE__ */ new Date()) {
-  const e = F(t), a = e - 6 * nt, s = new Date(t.getFullYear(), t.getMonth(), 1).getTime();
+  const e = D(t), a = e - 6 * nt, s = new Date(t.getFullYear(), t.getMonth(), 1).getTime();
   let o = 0, l = 0, n = 0;
   for (const p of i) {
     const h = Number(p.change);
@@ -15,11 +15,11 @@ function St(i, t = /* @__PURE__ */ new Date()) {
   return { today: o, week: l, month: n };
 }
 function Mt(i, t = /* @__PURE__ */ new Date()) {
-  const e = F(t), a = [0, 0, 0, 0, 0, 0, 0];
+  const e = D(t), a = [0, 0, 0, 0, 0, 0, 0];
   for (const s of i) {
     const o = Number(s.change);
     if (!Number.isFinite(o) || o < 0) continue;
-    const l = 6 - Math.round((e - F(new Date(s.start))) / nt);
+    const l = 6 - Math.round((e - D(new Date(s.start))) / nt);
     l >= 0 && l < 7 && (a[l] += o);
   }
   return a;
@@ -37,7 +37,10 @@ function Dt(i) {
     (a) => a === null || a <= 0 ? "none" : a < e * 0.9 ? "low" : a < e * 0.95 ? "warn" : "ok"
   );
 }
-const it = ["fl", "fr", "rl", "rr"], Ft = "#3ddfc4", Tt = "#0d7d70", Nt = 6e3, rt = 300 * 1e3, zt = {
+function Ft(i, t) {
+  return i == null || t == null || t < 0 ? null : i * t / 100;
+}
+const it = ["fl", "fr", "rl", "rr"], Tt = "#3ddfc4", Nt = "#0d7d70", zt = 6e3, rt = 300 * 1e3, Et = {
   range: "Range",
   state: "State",
   parked: "Parked",
@@ -73,7 +76,7 @@ const it = ["fl", "fr", "rl", "rr"], Ft = "#3ddfc4", Tt = "#0d7d70", Nt = 6e3, r
   locate: "Show where the car is",
   mask: "Show or hide plate",
   refresh: "Refresh"
-}, Et = {
+}, Rt = {
   range: "ระยะทาง",
   state: "สถานะ",
   parked: "จอดอยู่",
@@ -109,7 +112,7 @@ const it = ["fl", "fr", "rl", "rr"], Ft = "#3ddfc4", Tt = "#0d7d70", Nt = 6e3, r
   locate: "ดูตำแหน่งรถ",
   mask: "แสดงหรือซ่อนทะเบียน",
   refresh: "รีเฟรช"
-}, Rt = `
+}, jt = `
 :host {
   display: block;
   --cl-bg: var(--ha-card-background, var(--card-background-color, #1f2125));
@@ -216,7 +219,7 @@ footer { padding-top: 12px; border-top: 1px solid var(--cl-line); text-align: ce
     100% { stroke-dashoffset: calc(-1 * var(--len) + 10px); opacity: 0; }
   }
 }
-`, D = {
+`, C = {
   eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   eyeOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.6-.6 5-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
   refresh: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>'
@@ -224,7 +227,7 @@ footer { padding-top: 12px; border-top: 1px solid var(--cl-line); text-align: ce
   const t = Number(i == null ? void 0 : i.state);
   return i && Number.isFinite(t) ? t : null;
 }, g = (i, t = 0) => i === null ? "—" : i.toFixed(t), d = (i) => i.replace(/[&<>"]/g, (t) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[t]);
-class jt extends HTMLElement {
+class At extends HTMLElement {
   constructor() {
     super(...arguments), this._config = {}, this._root = this.attachShadow({ mode: "open" }), this._html = "", this._masked = !0, this._pending = /* @__PURE__ */ new Set(), this._stats = null, this._bars = [], this._statsAt = 0, this._odo = "";
   }
@@ -271,29 +274,29 @@ class jt extends HTMLElement {
   _render() {
     var P, I, O, Y, H, q, G, K, Q, V, J, X, Z, tt, et;
     if (!this._hass) return;
-    const t = String(this._hass.language || "en").startsWith("th") ? Et : zt, { device: e, map: a } = this._resolve(), s = (r) => {
-      const c = a[r], f = c ? this._hass.states[c] : void 0;
-      return f && f.state !== "unavailable" && f.state !== "unknown" ? f : void 0;
+    const t = String(this._hass.language || "en").startsWith("th") ? Rt : Et, { device: e, map: a } = this._resolve(), s = (r) => {
+      const c = a[r], b = c ? this._hass.states[c] : void 0;
+      return b && b.state !== "unavailable" && b.state !== "unknown" ? b : void 0;
     }, o = (r) => {
       var c;
       return ((c = s(r)) == null ? void 0 : c.state) === "on";
     };
     this._maybeFetchStats(a.odometer);
-    const l = u(s("battery")), n = u(s("range")), p = u(s("speed")) ?? 0, h = $t((P = s("charge_state")) == null ? void 0 : P.state, p, o("hv_active")), m = h === "charging", T = u(s("charge_power")), N = u(s("charge_remaining")), k = u(s("consumption")), ot = Number(this._config.battery_kwh) || 61, lt = ((O = (I = s("range")) == null ? void 0 : I.attributes) == null ? void 0 : O.unit_of_measurement) ?? "km", ct = a.odometer && ((H = (Y = this._hass.states[a.odometer]) == null ? void 0 : Y.attributes) == null ? void 0 : H.unit_of_measurement) || "km", z = (e == null ? void 0 : e.name_by_user) || (e == null ? void 0 : e.name), dt = z ? wt(String(z), this._masked) : "—", E = (e != null && e.model && (e != null && e.manufacturer) && e.model.toUpperCase().startsWith(e.manufacturer.toUpperCase()) ? e.model : [e == null ? void 0 : e.manufacturer, e == null ? void 0 : e.model].filter(Boolean).join(" ")) || "CarLinko", x = a.battery ? (q = this._hass.states[a.battery]) == null ? void 0 : q.last_updated : void 0, R = x ? Math.max(0, Math.round((Date.now() - new Date(x).getTime()) / 6e4)) : null, w = a.vehicle ? (K = (G = this._hass.states[a.vehicle]) == null ? void 0 : G.attributes) == null ? void 0 : K.entity_picture : void 0, j = l === null ? 0 : Math.max(0, Math.min(100, l)), y = 50, $ = 2 * Math.PI * y, A = $ * j / 100, pt = Array.from({ length: 40 }, (r, c) => c * 9).map((r) => `<line x1="70" y1="${r % 90 ? 4 : 2}" x2="70" y2="9" transform="rotate(${r} 70 70)"${r % 90 ? "" : ' class="major"'}></line>`).join(""), L = Math.floor(j / 5), ht = Array.from({ length: 20 }, (r, c) => `<i class="${c < L ? "lit" : c === L && m ? "next" : ""}"></i>`).join(""), gt = `var(--carlinko-accent, ${((Q = this._hass.themes) == null ? void 0 : Q.darkMode) === !1 ? Tt : Ft})`, U = (V = s("door_lock")) == null ? void 0 : V.state, v = [];
+    const l = u(s("battery")), n = u(s("range")), p = u(s("speed")) ?? 0, h = $t((P = s("charge_state")) == null ? void 0 : P.state, p, o("hv_active")), m = h === "charging", F = u(s("charge_power")), T = u(s("charge_remaining")), N = u(s("consumption")), ot = Number(this._config.battery_kwh) || 61, lt = ((O = (I = s("range")) == null ? void 0 : I.attributes) == null ? void 0 : O.unit_of_measurement) ?? "km", ct = a.odometer && ((H = (Y = this._hass.states[a.odometer]) == null ? void 0 : Y.attributes) == null ? void 0 : H.unit_of_measurement) || "km", z = (e == null ? void 0 : e.name_by_user) || (e == null ? void 0 : e.name), dt = z ? wt(String(z), this._masked) : "—", E = (e != null && e.model && (e != null && e.manufacturer) && e.model.toUpperCase().startsWith(e.manufacturer.toUpperCase()) ? e.model : [e == null ? void 0 : e.manufacturer, e == null ? void 0 : e.model].filter(Boolean).join(" ")) || "CarLinko", x = a.battery ? (q = this._hass.states[a.battery]) == null ? void 0 : q.last_updated : void 0, R = x ? Math.max(0, Math.round((Date.now() - new Date(x).getTime()) / 6e4)) : null, k = a.vehicle ? (K = (G = this._hass.states[a.vehicle]) == null ? void 0 : G.attributes) == null ? void 0 : K.entity_picture : void 0, j = l === null ? 0 : Math.max(0, Math.min(100, l)), y = 50, w = 2 * Math.PI * y, A = w * j / 100, pt = Array.from({ length: 40 }, (r, c) => c * 9).map((r) => `<line x1="70" y1="${r % 90 ? 4 : 2}" x2="70" y2="9" transform="rotate(${r} 70 70)"${r % 90 ? "" : ' class="major"'}></line>`).join(""), L = Math.floor(j / 5), ht = Array.from({ length: 20 }, (r, c) => `<i class="${c < L ? "lit" : c === L && m ? "next" : ""}"></i>`).join(""), gt = `var(--carlinko-accent, ${((Q = this._hass.themes) == null ? void 0 : Q.darkMode) === !1 ? Nt : Tt})`, U = (V = s("door_lock")) == null ? void 0 : V.state, v = [];
     a.door_lock && v.push(this._pill("lock", U === "locked" ? t.unlock : t.lock, U === "locked")), a.climate && v.push(this._pill("climate", t.ac, o("climate"))), a.find_car && v.push(this._pill("find_car", t.find, !1)), a.vent_windows && v.push(this._pill("vent_windows", t.vent, !1)), m && a.stop_charging && v.push(this._pill("stop_charging", t.stop, !1));
-    const _ = (J = s("location")) == null ? void 0 : J.attributes, S = _ && Number.isFinite(_.latitude) && Number.isFinite(_.longitude) ? `${_.latitude},${_.longitude}` : "", W = S ? [
-      ["Google Maps", `https://www.google.com/maps/dir/?api=1&destination=${S}`],
-      ["Waze", `https://waze.com/ul?ll=${S}&navigate=yes`]
-    ].map(([r, c]) => `<a class="pill" href="${d(c)}" target="_blank" rel="noopener">${r}</a>`).join("") : "", B = u(s("ac_temp")), ut = ((Z = (X = s("ac_temp")) == null ? void 0 : X.attributes) == null ? void 0 : Z.unit_of_measurement) ?? "°C", M = it.map((r) => u(s(`tyre_${r}_pressure`))), mt = Dt(M), vt = ((et = (tt = s("tyre_fl_pressure")) == null ? void 0 : tt.attributes) == null ? void 0 : et.unit_of_measurement) ?? "", ft = it.map((r, c) => {
+    const _ = (J = s("location")) == null ? void 0 : J.attributes, $ = _ && Number.isFinite(_.latitude) && Number.isFinite(_.longitude) ? `${_.latitude},${_.longitude}` : "", W = $ ? [
+      ["Google Maps", `https://www.google.com/maps/dir/?api=1&destination=${$}`],
+      ["Waze", `https://waze.com/ul?ll=${$}&navigate=yes`]
+    ].map(([r, c]) => `<a class="pill" href="${d(c)}" target="_blank" rel="noopener">${r}</a>`).join("") : "", B = u(s("ac_temp")), ut = ((Z = (X = s("ac_temp")) == null ? void 0 : X.attributes) == null ? void 0 : Z.unit_of_measurement) ?? "°C", S = it.map((r) => u(s(`tyre_${r}_pressure`))), mt = Dt(S), vt = ((et = (tt = s("tyre_fl_pressure")) == null ? void 0 : tt.attributes) == null ? void 0 : et.unit_of_measurement) ?? "", ft = it.map((r, c) => {
       var at, st;
-      const f = u(s(`tyre_${r}_temp`)), kt = ((st = (at = s(`tyre_${r}_temp`)) == null ? void 0 : at.attributes) == null ? void 0 : st.unit_of_measurement) ?? "°C";
+      const b = u(s(`tyre_${r}_temp`)), kt = ((st = (at = s(`tyre_${r}_temp`)) == null ? void 0 : at.attributes) == null ? void 0 : st.unit_of_measurement) ?? "°C";
       return `<div class="tyre ${r} ${mt[c]}">
         <div class="label">${t[r]}</div>
-        <div><span class="num">${g(M[c], 2)}</span><span class="unit">${d(String(vt))}</span></div>
-        ${f === null ? "" : `<div class="t">${g(f, 1)} ${d(String(kt))}</div>`}
+        <div><span class="num">${g(S[c], 2)}</span><span class="unit">${d(String(vt))}</span></div>
+        ${b === null ? "" : `<div class="t">${g(b, 1)} ${d(String(kt))}</div>`}
       </div>`;
-    }), bt = M.some((r) => r !== null), b = this._stats, _t = Math.max(1, ...this._bars), xt = b && k !== null ? b.today * k / 100 : null, yt = l === null ? null : l * ot / 100, C = `
-<style>${Rt}</style>
+    }), bt = S.some((r) => r !== null), f = this._stats, _t = Math.max(1, ...this._bars), xt = Ft(f == null ? void 0 : f.today, N), yt = l === null ? null : l * ot / 100, M = `
+<style>${jt}</style>
 <div class="card${m ? " charging-anim" : ""}" style="--cl-accent:${gt}">
   <span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
   <div class="row">
@@ -302,13 +305,13 @@ class jt extends HTMLElement {
       <div class="name">${d(dt)}</div>
     </div>
     <div class="btns">
-      <button class="iconbtn" data-act="mask" title="${t.mask}" aria-label="${t.mask}" aria-pressed="${this._masked}">${this._masked ? D.eyeOff : D.eye}</button>
-      <button class="iconbtn" data-act="refresh" title="${t.refresh}" aria-label="${t.refresh}">${D.refresh}</button>
+      <button class="iconbtn" data-act="mask" title="${t.mask}" aria-label="${t.mask}" aria-pressed="${this._masked}">${this._masked ? C.eyeOff : C.eye}</button>
+      <button class="iconbtn" data-act="refresh" title="${t.refresh}" aria-label="${t.refresh}">${C.refresh}</button>
     </div>
   </div>
   <div class="live"><span class="dot"></span>${t.live} &middot; ${R === null ? "—" : R + "m"} ${t.ago}</div>
 
-  ${w ? `<section style="border:0">${a.location ? `<button class="carbtn" data-act="locate" title="${t.locate}" aria-label="${t.locate}"><img class="carimg" src="${d(String(w))}" alt=""></button>` : `<img class="carimg" src="${d(String(w))}" alt="${d(E)}">`}</section>` : ""}
+  ${k ? `<section style="border:0">${a.location ? `<button class="carbtn" data-act="locate" title="${t.locate}" aria-label="${t.locate}"><img class="carimg" src="${d(String(k))}" alt=""></button>` : `<img class="carimg" src="${d(String(k))}" alt="${d(E)}">`}</section>` : ""}
 
   <section>
     <div class="hero">
@@ -317,8 +320,8 @@ class jt extends HTMLElement {
           <g class="ticks">${pt}</g>
           <g transform="rotate(-90 70 70)">
             <circle class="track" cx="70" cy="70" r="${y}"></circle>
-            <circle class="fill" cx="70" cy="70" r="${y}" stroke-dasharray="${A.toFixed(1)} ${$.toFixed(1)}"></circle>
-            <circle class="flow" cx="70" cy="70" r="${y}" stroke-dasharray="10 ${$.toFixed(1)}" style="--len:${A.toFixed(1)}px"></circle>
+            <circle class="fill" cx="70" cy="70" r="${y}" stroke-dasharray="${A.toFixed(1)} ${w.toFixed(1)}"></circle>
+            <circle class="flow" cx="70" cy="70" r="${y}" stroke-dasharray="10 ${w.toFixed(1)}" style="--len:${A.toFixed(1)}px"></circle>
           </g>
         </svg>
         <div class="ringval"><span><span class="num">${g(l)}</span><i class="unit">%</i></span><span class="label">${t.battery}</span></div>
@@ -332,8 +335,8 @@ class jt extends HTMLElement {
           <div class="label">${t.state}</div>
           <div class="stv ${h}">${t[h]}</div>
         </div>
-        ${m && T !== null ? `<div><div class="label">${t.power}</div><div><span class="num charging">${g(T, 1)}</span><span class="unit">kW</span></div></div>` : ""}
-        ${m && N !== null ? `<div><div class="label">${t.remaining}</div><div class="num dur">${Ct(N, t.hr, t.min)}</div></div>` : ""}
+        ${m && F !== null ? `<div><div class="label">${t.power}</div><div><span class="num charging">${g(F, 1)}</span><span class="unit">kW</span></div></div>` : ""}
+        ${m && T !== null ? `<div><div class="label">${t.remaining}</div><div class="num dur">${Ct(T, t.hr, t.min)}</div></div>` : ""}
       </div>
     </div>
     <div class="bar" aria-hidden="true">
@@ -351,14 +354,14 @@ class jt extends HTMLElement {
     <div><span class="num">${g(B)}</span><span class="unit">${d(String(ut))}</span></div>
   </section>`}
 
-  ${b ? `<section>
+  ${f ? `<section>
     <div class="three">
       <div>
         <div class="label">${t.today}</div>
-        <div><span class="num">${g(b.today)}</span><span class="unit">${d(String(ct))}</span></div>
+        <div><span class="num">${g(f.today)}</span><span class="unit">${d(String(ct))}</span></div>
       </div>
-      <div class="r"><div class="label">${t.week}</div><div class="num">${g(b.week)}</div></div>
-      <div class="r"><div class="label">${t.month}</div><div class="num">${g(b.month)}</div></div>
+      <div class="r"><div class="label">${t.week}</div><div class="num">${g(f.week)}</div></div>
+      <div class="r"><div class="label">${t.month}</div><div class="num">${g(f.month)}</div></div>
     </div>
     <div class="bars">${this._bars.map((r) => `<i class="${r ? "" : "zero"}" style="height:${Math.max(4, r / _t * 100)}%"></i>`).join("")}</div>
   </section>` : ""}
@@ -367,7 +370,7 @@ class jt extends HTMLElement {
     <div class="three">
       <div>
         <div class="label">${t.efficiency}</div>
-        <div class="num">${g(k, 1)}</div>
+        <div class="num">${g(N, 1)}</div>
         <div class="sub">kWh / 100 km</div>
       </div>
       <div class="r"><div class="label">${t.used}</div><div><span class="num">${g(xt, 1)}</span><span class="unit">kWh</span></div></div>
@@ -385,7 +388,7 @@ class jt extends HTMLElement {
 
   <footer>${t.updated} ${x ? d(new Date(x).toLocaleString()) : "—"}</footer>
 </div>`;
-    C !== this._html && (this._html = C, this._root.innerHTML = C, this._root.querySelectorAll("[data-act]").forEach(
+    M !== this._html && (this._html = M, this._root.innerHTML = M, this._root.querySelectorAll("[data-act]").forEach(
       (r) => r.addEventListener("click", () => this._act(r.dataset.act, a))
     ));
   }
@@ -411,7 +414,7 @@ class jt extends HTMLElement {
     }[t];
     !s || !s[2] || (this._call(s[0], s[1], s[2]), this._pending.add(t), this._html = "", this._safeRender(), setTimeout(() => {
       this._pending.delete(t), this._html = "", this._safeRender();
-    }, Nt));
+    }, zt));
   }
   /** Map pop-up. Mounted under <home-assistant>: inside the card a modal <dialog> lands off-centre (transformed
    *  ancestor), and in document.body the map card never gets HA's i18n context, so it renders nothing. */
@@ -460,7 +463,7 @@ class jt extends HTMLElement {
     });
   }
 }
-customElements.define("carlinko-card", jt);
+customElements.define("carlinko-card", At);
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "carlinko-card",

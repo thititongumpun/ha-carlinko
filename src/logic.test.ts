@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { maskPlate, carState, drivenKm, last7Days, tyreLevels, fmtDuration } from './logic.ts'
+import { maskPlate, carState, drivenKm, last7Days, tyreLevels, fmtDuration, usedKwh } from './logic.ts'
 
 test('maskPlate', () => {
   assert.equal(maskPlate('B 1234 PGB'), 'B •••• PGB')
@@ -46,4 +46,12 @@ test('fmtDuration', () => {
   assert.equal(fmtDuration(120, 'hr', 'min'), '2 hr')
   assert.equal(fmtDuration(0, 'hr', 'min'), '0 min')
   assert.equal(fmtDuration(null, 'hr', 'min'), '\u2014')
+})
+
+test('usedKwh', () => {
+  assert.equal(usedKwh(50, 14), 7)
+  assert.equal(usedKwh(50, -9.6), null)
+  assert.equal(usedKwh(null, 14), null)
+  assert.equal(usedKwh(50, null), null)
+  assert.equal(usedKwh(0, 14), 0)
 })

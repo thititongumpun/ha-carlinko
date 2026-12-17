@@ -1,4 +1,4 @@
-import { maskPlate, carState, drivenKm, last7Days, tyreLevels, fmtDuration, type StatRow } from './logic.ts'
+import { maskPlate, carState, drivenKm, last7Days, tyreLevels, fmtDuration, usedKwh, type StatRow } from './logic.ts'
 
 // ponytail: no INSIGHTS section from the reference dashboard — the integration exposes no cost
 // entities, so it would be invented data. Add it when those entities exist.
@@ -303,7 +303,7 @@ class CarlinkoCard extends HTMLElement {
 
     const driven = this._stats
     const maxBar = Math.max(1, ...this._bars)
-    const usedToday = driven && consumption !== null ? (driven.today * consumption) / 100 : null
+    const usedToday = usedKwh(driven?.today, consumption)
     const energyLeft = battery === null ? null : (battery * batteryKwh) / 100
 
     const html = `

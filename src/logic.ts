@@ -79,3 +79,9 @@ export function tyreLevels(values: (number | null)[]): TyreLevel[] {
     v === null || v <= 0 ? 'none' : v < avg * 0.9 ? 'low' : v < avg * 0.95 ? 'warn' : 'ok',
   )
 }
+
+// Regen makes consumption negative, and the reading is momentary: a dash beats a negative kWh.
+export function usedKwh(todayKm: number | null | undefined, consumption: number | null): number | null {
+  if (todayKm == null || consumption == null || consumption < 0) return null
+  return (todayKm * consumption) / 100
+}
