@@ -178,6 +178,8 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
 
 def _same_place(a: dict, b: dict) -> bool:
     """Same coordinates, comparing as floats: the cloud sends strings, a repaired fix floats."""
+    if (a.get("lat"), a.get("lng")) == (b.get("lat"), b.get("lng")):
+        return True  # includes a fix with no coordinates (None), which must not geocode
     try:
         return (float(a["lat"]), float(a["lng"])) == (float(b["lat"]), float(b["lng"]))
     except (KeyError, TypeError, ValueError):
