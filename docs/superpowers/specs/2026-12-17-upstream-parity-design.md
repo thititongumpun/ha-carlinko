@@ -1,6 +1,6 @@
 # Upstream parity: decode fixes, more controls, realtime push
 
-Date: 2026-12-17 · Status: draft, awaiting approval
+Date: 2026-12-17 · Status: approved by the owner 2026-12-17
 
 ## Intent
 
