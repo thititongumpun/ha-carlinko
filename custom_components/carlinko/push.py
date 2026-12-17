@@ -99,7 +99,7 @@ class PushSocket:
                 return False
             data = _action(msg.data)
             if data and data.get("action") == 1:
-                return data.get("code") == "0000"
+                return str(data.get("code")) == "0000"
         return False
 
     async def _listen(self, sock) -> None:

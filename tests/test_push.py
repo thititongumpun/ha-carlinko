@@ -131,3 +131,16 @@ def test_run_survives_connect_errors(monkeypatch):
 
     asyncio.run(main())
     assert len(n) >= 3
+
+
+def test_login_timeout_closes(monkeypatch):
+    sock = _Sock([])
+    _, got = _run(sock, _api(), monkeypatch, WS_LOGIN_TIMEOUT_S=0.05)
+    assert sock.closed and len(sock.sent) == 1 and sock.sent[0]["action"] == 1 and got == []
+
+
+def test_non_text_frame_ends_session(monkeypatch):
+    frames = [LOGIN_OK, _Msg(None, aiohttp.WSMsgType.PING), PUSH, _Msg(None, aiohttp.WSMsgType.CLOSED)]
+    sock = _Sock(frames)
+    _, got = _run(sock, _api(), monkeypatch, WS_SILENCE_S=10)
+    assert got == [LIVE] and sock.closed
