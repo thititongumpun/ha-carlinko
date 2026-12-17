@@ -172,6 +172,7 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
         except CarlinkoError as err:
             _LOGGER.debug("bad push for %s: %s", vid, err)
             return
+        # shortcut: a push landing mid-poll is overwritten by that poll's older frame; fix if users see flicker
         state = self._accept(vid, cur, state)
         state["last_push"] = dt_util.utcnow()
         entry["state"] = state
