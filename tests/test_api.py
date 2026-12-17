@@ -556,3 +556,15 @@ def test_caps_new_flags_and_c5_gating():
         "A/C": {"rearWindowDefog": True, "HighLowGear": True}})})
     assert all(full[k] for k in ("engine", "sunshade", "rear_defog", "ac_level", "tpms_indirect"))
     assert caps({"vehicleControlConfig": json.dumps({"tirePressureType": "x"})})["tpms_indirect"] is False
+
+
+def test_v0031_opcodes_match_spec():
+    from carlinko import const as c
+    assert c.OP_SEAT["seat_heat_l"] == "7415" and c.OP_SEAT["seat_heat_rr"] == "7419"
+    assert c.OP_SEAT["seat_vent_l"] == "741A"                     # vents unchanged
+    assert c.OP_QUICK_HEAT == "741F01"
+    assert (c.OP_WINDSHIELD_HEAT_ON, c.OP_STEER_HEAT_ON, c.OP_PURIFIER_ON) == ("742301", "742401", "742501")
+    assert (c.OP_SUNSHADE_OPEN, c.OP_REAR_DEFOG_ON, c.OP_ENGINE_ON, c.OP_ENGINE_OFF) == (
+        "742801", "742901", "740700", "740800")
+    assert c.OP_AC_LEVEL == {"low": "742600", "high": "742602"}
+    assert not hasattr(c, "OP_SEAT_HEAT_UNUSED")

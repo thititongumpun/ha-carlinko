@@ -13,6 +13,7 @@ from .api import caps
 from .const import (
     OP_FIND_CAR,
     OP_QUICK_COOL,
+    OP_QUICK_HEAT,
     OP_STOP_CHARGING,
     OP_WINDOWS_CLOSE,
     OP_WINDOWS_OPEN,
@@ -56,6 +57,10 @@ BUTTON_DESCRIPTIONS: tuple[CarlinkoButtonDescription, ...] = (
     CarlinkoButtonDescription(key="find_car", cap="find", opcode=OP_FIND_CAR),
     CarlinkoButtonDescription(
         key="quick_cool", cap="quick_cool", icon="mdi:snowflake", opcode=OP_QUICK_COOL
+    ),
+    # shown wherever the config says RapidHeat, the C5 included (owner's call)
+    CarlinkoButtonDescription(
+        key="quick_heat", cap="quick_heat", icon="mdi:heat-wave", opcode=OP_QUICK_HEAT
     ),
 )
 

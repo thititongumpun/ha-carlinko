@@ -16,7 +16,24 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import CarlinkoConfigEntry
 from .api import caps
-from .const import OP_AC_OFF, OP_AC_ON, OP_DEFOG_OFF, OP_DEFOG_ON
+from .const import (
+    OP_AC_OFF,
+    OP_AC_ON,
+    OP_DEFOG_OFF,
+    OP_DEFOG_ON,
+    OP_ENGINE_OFF,
+    OP_ENGINE_ON,
+    OP_PURIFIER_OFF,
+    OP_PURIFIER_ON,
+    OP_REAR_DEFOG_OFF,
+    OP_REAR_DEFOG_ON,
+    OP_STEER_HEAT_OFF,
+    OP_STEER_HEAT_ON,
+    OP_SUNSHADE_CLOSE,
+    OP_SUNSHADE_OPEN,
+    OP_WINDSHIELD_HEAT_OFF,
+    OP_WINDSHIELD_HEAT_ON,
+)
 from .entity import CarlinkoEntity
 
 
@@ -41,15 +58,64 @@ SWITCH_DESCRIPTIONS: tuple[CarlinkoSwitchDescription, ...] = (
         on_opcode=OP_AC_ON,
         off_opcode=OP_AC_OFF,
     ),
-    # The blob has no defog flag of its own, so this switch is write-only and
-    # reports unknown. ponytail: point is_on_fn at a byte if the probe finds one.
+    # state from b42 (front defrost), per jebentancour; unconfirmed on the C5
     CarlinkoSwitchDescription(
         key="defog",
         cap="defog",
         icon="mdi:car-defrost-front",
-        is_on_fn=lambda d: None,
+        is_on_fn=lambda d: d["defrost_front"],
         on_opcode=OP_DEFOG_ON,
         off_opcode=OP_DEFOG_OFF,
+    ),
+    # ponytail: everything below is a static decode (jebentancour), unconfirmed on any car
+    CarlinkoSwitchDescription(
+        key="windshield_heat",
+        cap="windshield_heat",
+        icon="mdi:car-windshield",
+        is_on_fn=lambda d: d["windshield_heat"],
+        on_opcode=OP_WINDSHIELD_HEAT_ON,
+        off_opcode=OP_WINDSHIELD_HEAT_OFF,
+    ),
+    CarlinkoSwitchDescription(
+        key="steer_heat",
+        cap="steer_heat",
+        icon="mdi:steering",
+        is_on_fn=lambda d: d["steer_heat"],
+        on_opcode=OP_STEER_HEAT_ON,
+        off_opcode=OP_STEER_HEAT_OFF,
+    ),
+    CarlinkoSwitchDescription(
+        key="purifier",
+        cap="purify",
+        icon="mdi:air-purifier",
+        is_on_fn=lambda d: d["air_purifier"],
+        on_opcode=OP_PURIFIER_ON,
+        off_opcode=OP_PURIFIER_OFF,
+    ),
+    CarlinkoSwitchDescription(
+        key="rear_defog",
+        cap="rear_defog",
+        icon="mdi:car-defrost-rear",
+        is_on_fn=lambda d: d["rear_defog"],
+        on_opcode=OP_REAR_DEFOG_ON,
+        off_opcode=OP_REAR_DEFOG_OFF,
+    ),
+    # on = shade open; one opcode pair and no position, so a switch rather than a cover
+    CarlinkoSwitchDescription(
+        key="sunshade",
+        cap="sunshade",
+        icon="mdi:blinds-horizontal",
+        is_on_fn=lambda d: d["sunshade"],
+        on_opcode=OP_SUNSHADE_OPEN,
+        off_opcode=OP_SUNSHADE_CLOSE,
+    ),
+    CarlinkoSwitchDescription(
+        key="engine",
+        cap="engine",
+        icon="mdi:engine",
+        is_on_fn=lambda d: None if d["engine_rpm"] is None else d["engine_rpm"] > 0,
+        on_opcode=OP_ENGINE_ON,
+        off_opcode=OP_ENGINE_OFF,
     ),
 )
 

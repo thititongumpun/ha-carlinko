@@ -40,24 +40,33 @@ OP_SUNROOF_TILT = "740F02"
 OP_DEFOG_ON = "741201"
 OP_DEFOG_OFF = "741200"
 OP_QUICK_COOL = "742001"
-# Seat comfort: opcode prefix + level 00-03.
+# Seat comfort: opcode prefix + level 00-03. Each select is gated on caps(),
+# so a car without seat heating (the Thai C5) never shows those.
 OP_SEAT = {
+    "seat_heat_l": "7415",  # ponytail: static decode (jebentancour), unconfirmed
+    "seat_heat_r": "7416",
+    "seat_heat_lr": "7417",
+    "seat_heat_rr": "7419",
     "seat_vent_l": "741A",
     "seat_vent_r": "741B",
     "seat_vent_lr": "741C",
     "seat_vent_rr": "741E",
 }
-
-# Seat heating and quick-heat are decoded but deliberately not exposed: this is a
-# Thailand-first integration and nobody here wants them. Drop these into OP_SEAT
-# and add a quick_heat button back if a cold-climate user asks.
-OP_SEAT_HEAT_UNUSED = {
-    "seat_heat_l": "7415",
-    "seat_heat_r": "7416",
-    "seat_heat_lr": "7417",
-    "seat_heat_rr": "7419",
-}
-OP_QUICK_HEAT_UNUSED = "741F01"
+# ponytail: static decode (jebentancour), unconfirmed on any car
+OP_QUICK_HEAT = "741F01"
+OP_WINDSHIELD_HEAT_ON = "742301"
+OP_WINDSHIELD_HEAT_OFF = "742300"
+OP_STEER_HEAT_ON = "742401"
+OP_STEER_HEAT_OFF = "742400"
+OP_PURIFIER_ON = "742501"
+OP_PURIFIER_OFF = "742500"
+OP_SUNSHADE_OPEN = "742801"
+OP_SUNSHADE_CLOSE = "742800"
+OP_REAR_DEFOG_ON = "742901"
+OP_REAR_DEFOG_OFF = "742900"
+OP_ENGINE_ON = "740700"
+OP_ENGINE_OFF = "740800"
+OP_AC_LEVEL = {"low": "742600", "high": "742602"}
 
 OP_INIT = "77"
 
