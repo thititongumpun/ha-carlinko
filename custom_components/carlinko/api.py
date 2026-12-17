@@ -256,6 +256,24 @@ def parse_blob(hex_str: str, tpms_scale: float = TPMS_SCALE) -> dict[str, Any]:
     return out
 
 
+MAX_SPEED_KMH = 250
+ODOMETER_MARGIN_KM = 50
+
+
+def frame_ok(prev: dict | None, new: dict, elapsed_s: float, rejects: int) -> bool:
+    """False for a wake-up frame (a real reading dropped to 0, or an impossible odometer)."""
+    if prev is None or rejects >= 3:  # 3 in a row: the baseline was the bad one, don't freeze the car
+        return True
+    for k in ("battery_pct", "range_km", "wltc_range"):
+        if prev.get(k) and new.get(k) == 0:
+            return False
+    old, odo = prev.get("odometer"), new.get("odometer")
+    if old is not None and odo is not None:
+        if odo < old or odo > old + MAX_SPEED_KMH * max(elapsed_s, 0) / 3600 + ODOMETER_MARGIN_KM:
+            return False
+    return True
+
+
 # vehicleControlConfig -> our capability names. The cloud publishes this per
 # model, so gating on it keeps a sunroof entity off a car with no sunroof.
 _CAP_FLAGS = {

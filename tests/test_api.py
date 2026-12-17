@@ -21,6 +21,7 @@ from carlinko.api import (
     control_verdict,
     encrypt_control,
     fix_location,
+    frame_ok,
     last_charge,
     notice_time,
     parse_blob,
@@ -505,3 +506,18 @@ def test_request_stale_token_relogin_is_capped():
         asyncio.run(api.get_vehicles())
     assert api.logins == 1                            # no new login past the cap
     assert type(e.value) is CarlinkoError and e.value.code == "9997"   # original error, not CarlinkoAuthError
+
+
+def test_frame_ok_rejects_wake_up_frames():
+    prev = {"battery_pct": 80, "range_km": 300, "wltc_range": 400, "odometer": 12000}
+    assert frame_ok(None, {**prev, "battery_pct": 0}, 60, 0)                 # first frame ever: taken
+    assert frame_ok(prev, {**prev, "odometer": 12001}, 60, 0)
+    for k in ("battery_pct", "range_km", "wltc_range"):
+        assert not frame_ok(prev, {**prev, k: 0}, 60, 0)                     # drop to 0
+    assert frame_ok({**prev, "wltc_range": 0}, {**prev, "wltc_range": 0}, 60, 0)   # always-0 field: not frozen
+    assert frame_ok(prev, {**prev, "range_km": None}, 60, 0)                 # short blob: not judged
+    assert not frame_ok(prev, {**prev, "odometer": 0}, 60, 0)                # odometer 0 / going down
+    assert not frame_ok(prev, {**prev, "odometer": 11999}, 60, 0)
+    assert frame_ok(prev, {**prev, "odometer": 12054}, 60, 0)                # 250 km/h * 60 s + 50 = 54.2 km
+    assert not frame_ok(prev, {**prev, "odometer": 12055}, 60, 0)
+    assert frame_ok(prev, {**prev, "battery_pct": 0}, 60, 3)                 # 3 rejects in a row: accept

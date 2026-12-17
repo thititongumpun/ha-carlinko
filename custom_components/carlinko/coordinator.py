@@ -19,6 +19,7 @@ from .api import (
     CarlinkoError,
     caps,
     fix_location,
+    frame_ok,
     last_charge,
 )
 from .const import CONF_TOKEN, DOMAIN, LOCATE_EVERY, SCAN_INTERVAL
@@ -40,6 +41,8 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
         self.api = api
         self._tick = 0
         self._fix_at: dict[str, float] = {}  # monotonic time of each car's last accepted fix
+        self._rejects: dict[str, int] = {}  # wake-up frames rejected in a row, per car
+        self._state_at: dict[str, float] = {}  # monotonic time of each car's last accepted frame
 
     async def _reverse_geocode(self, loc: dict, prev: dict) -> str | None:
         """CarLinko returns no address in some regions (TH); fall back to Nominatim.
@@ -78,6 +81,17 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
                     raise UpdateFailed("vehicle row without vehicleId")
                 vid = str(vid_raw)
                 state = await self.api.get_state(vid_raw, caps(row)["tpms_scale"])
+                prev_state = ((self.data or {}).get(vid) or {}).get("state")
+                now = time.monotonic()
+                if frame_ok(prev_state, state, now - self._state_at.get(vid, now), self._rejects.get(vid, 0)):
+                    self._rejects[vid] = 0
+                    self._state_at[vid] = now
+                else:
+                    self._rejects[vid] = self._rejects.get(vid, 0) + 1
+                    _LOGGER.debug(
+                        "rejected wake-up frame for %s (%d in a row): %s", vid, self._rejects[vid], state.get("raw")
+                    )
+                    state = dict(prev_state)
                 try:
                     state["online"] = await self.api.is_online(vid_raw)
                 except CarlinkoError as err:
