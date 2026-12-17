@@ -6,12 +6,14 @@ import asyncio
 import logging
 import time
 from datetime import timedelta
+from functools import partial
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api import (
     CarlinkoApi,
@@ -21,8 +23,10 @@ from .api import (
     fix_location,
     frame_ok,
     last_charge,
+    merge_push,
 )
 from .const import CONF_TOKEN, DOMAIN, LOCATE_EVERY, SCAN_INTERVAL
+from .push import PushSocket
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -40,6 +44,7 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
         )
         self.api = api
         self._tick = 0
+        self.push_enabled = False
         self._fix_at: dict[str, float] = {}  # monotonic time of each car's last accepted fix
         self._rejects: dict[str, int] = {}  # wake-up frames rejected in a row, per car
         self._state_at: dict[str, float] = {}  # monotonic time of each car's last accepted frame
@@ -68,6 +73,19 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
     def _device_sn(self, row: dict) -> str | None:
         return row.get("deviceId") or row.get("deviceSn")
 
+    def _accept(self, vid: str, prev: dict | None, state: dict) -> dict:
+        """Judge a decoded frame (polled or pushed); a rejected wake-up frame keeps the previous state."""
+        now = time.monotonic()
+        if frame_ok(prev, state, now - self._state_at.get(vid, now), self._rejects.get(vid, 0)):
+            self._rejects[vid] = 0
+            # a repeated stale cloud frame must not restart the clock the next real frame is judged by
+            if prev is None or state.get("raw") != prev.get("raw"):
+                self._state_at[vid] = now
+            return state
+        self._rejects[vid] = self._rejects.get(vid, 0) + 1
+        _LOGGER.debug("rejected wake-up frame for %s (%d in a row): %s", vid, self._rejects[vid], state.get("raw"))
+        return dict(prev)
+
     async def _async_update_data(self) -> dict[str, dict]:
         self._tick += 1
         locate_now = self._tick % LOCATE_EVERY == 1
@@ -82,18 +100,7 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
                 vid = str(vid_raw)
                 state = await self.api.get_state(vid_raw, caps(row)["tpms_scale"])
                 prev_state = ((self.data or {}).get(vid) or {}).get("state")
-                now = time.monotonic()
-                if frame_ok(prev_state, state, now - self._state_at.get(vid, now), self._rejects.get(vid, 0)):
-                    self._rejects[vid] = 0
-                    # a repeated stale cloud frame must not restart the clock the next real frame is judged by
-                    if prev_state is None or state.get("raw") != prev_state.get("raw"):
-                        self._state_at[vid] = now
-                else:
-                    self._rejects[vid] = self._rejects.get(vid, 0) + 1
-                    _LOGGER.debug(
-                        "rejected wake-up frame for %s (%d in a row): %s", vid, self._rejects[vid], state.get("raw")
-                    )
-                    state = dict(prev_state)
+                state = self._accept(vid, prev_state, state)
                 try:
                     state["online"] = await self.api.is_online(vid_raw)
                 except CarlinkoError as err:
@@ -103,6 +110,7 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
                 # only cars whose app has the slider; one GET per locate tick (and first refresh), else carry the last value
                 prev_soc = ((self.data or {}).get(vid, {}).get("state") or {}).get("target_soc")
                 state["target_soc"] = prev_soc
+                state["last_push"] = ((self.data or {}).get(vid, {}).get("state") or {}).get("last_push")
                 if caps(row).get("soc_limit") and (locate_now or self.data is None):
                     try:
                         state["target_soc"] = await self.api.get_target_soc(vid_raw)
@@ -152,6 +160,36 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
             )
 
         return data
+
+    def _on_push(self, vid: str, blob: str) -> None:
+        """Apply an unprompted state push between polls (runs on the event loop)."""
+        entry = (self.data or {}).get(vid)
+        if not entry:
+            return
+        cur = entry["state"]
+        try:
+            state = merge_push(cur, blob, caps(entry["vehicle"])["tpms_scale"])
+        except CarlinkoError as err:
+            _LOGGER.debug("bad push for %s: %s", vid, err)
+            return
+        state = self._accept(vid, cur, state)
+        state["last_push"] = dt_util.utcnow()
+        entry["state"] = state
+        self.async_update_listeners()
+
+    def start_push(self) -> None:
+        """Open one WebSocket per vehicle; HA cancels the tasks on unload."""
+        if self.push_enabled:
+            return
+        self.push_enabled = True
+        for vid, entry in self.data.items():
+            sn = self._device_sn(entry["vehicle"])
+            if sn:
+                self.config_entry.async_create_background_task(
+                    self.hass,
+                    PushSocket(self.api, vid, sn, partial(self._on_push, vid)).run(),
+                    f"carlinko push {vid}",
+                )
 
     # ponytail: fixed 60 s poll / locate every 15th tick; make it an option if users hit rate limits
     async def send(self, vehicle_id: str, opcode: str) -> None:

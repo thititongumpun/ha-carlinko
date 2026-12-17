@@ -148,6 +148,9 @@
       "last_charge": {
         "name": "Last charge"
       },
+      "last_push": {
+        "name": "Last realtime update"
+      },
       "engine_rpm": {
         "name": "Engine RPM"
       },

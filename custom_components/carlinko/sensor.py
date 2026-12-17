@@ -26,10 +26,12 @@ from homeassistant.const import (
     UnitOfTime,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import CarlinkoConfigEntry
 from .api import caps, charge_target
+from .const import CONF_REALTIME
 from .entity import CarlinkoEntity
 
 _CHARGE_STATE = {0: "idle", 1: "charging", 2: "complete", 3: "canceled", 4: "hot", 5: "stopped"}
@@ -44,6 +46,7 @@ class CarlinkoSensorDescription(SensorEntityDescription):
     service_fn: Callable[[int | None, int | None], Any] | None = None
     phev: bool = False  # only created on a plug-in hybrid
     cap: str | None = None  # only created when caps() has this flag
+    realtime: bool = False  # only created when the realtime option is on
 
 
 def total_range(d: dict) -> int | None:
@@ -295,6 +298,14 @@ SENSOR_DESCRIPTIONS: tuple[CarlinkoSensorDescription, ...] = (
         value_fn=lambda d: (d.get("last_charge") or {}).get("end_soc"),
     ),
     CarlinkoSensorDescription(
+        key="last_push",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:access-point",
+        realtime=True,
+        value_fn=lambda d: d.get("last_push"),
+    ),
+    CarlinkoSensorDescription(
         key="engine_rpm",
         native_unit_of_measurement=REVOLUTIONS_PER_MINUTE,
         state_class=SensorStateClass.MEASUREMENT,
@@ -335,6 +346,7 @@ async def async_setup_entry(
         for description in SENSOR_DESCRIPTIONS
         if (not description.phev or is_phev(data))
         and (not description.cap or caps(data["vehicle"]).get(description.cap))
+        and (not description.realtime or coordinator.config_entry.options.get(CONF_REALTIME))
     )
 
 

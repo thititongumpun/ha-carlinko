@@ -12,7 +12,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .api import CarlinkoApi
-from .const import CONF_ACCOUNT, CONF_TOKEN, DEFAULT_REGION, DOMAIN
+from .const import CONF_ACCOUNT, CONF_REALTIME, CONF_TOKEN, DEFAULT_REGION, DOMAIN
 from .coordinator import CarlinkoCoordinator
 
 PLATFORMS: list[Platform] = [
@@ -61,6 +61,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: CarlinkoConfigEntry) -> 
     await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = coordinator
+    if entry.options.get(CONF_REALTIME):
+        coordinator.start_push()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_options_updated))
     return True
@@ -68,6 +70,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: CarlinkoConfigEntry) -> 
 
 async def _options_updated(hass: HomeAssistant, entry: CarlinkoConfigEntry) -> None:
     """Re-render the service sensors after a number/date write. No reload needed."""
+    if bool(entry.options.get(CONF_REALTIME)) != entry.runtime_data.push_enabled:
+        await hass.config_entries.async_reload(entry.entry_id)
+        return
     entry.runtime_data.async_update_listeners()
 
 
