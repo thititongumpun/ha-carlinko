@@ -452,3 +452,6 @@ def test_fix_location_repairs_or_drops_shifted_coordinates():
     assert fix_location(bkk, q(1.35, 103.82), 900) is None                         # real 1380 km move, 15 min: drop...
     assert fix_location(bkk, q(1.35, 103.82), 8 * 3600) == q(1.35, 103.82)         # ...accepted once time allows it
     assert fix_location(kl, q(None, None), 900) == q(None, None)
+    bad = {"lat": 3.14, "lng": 10.169}                                             # shifted first fix after restart
+    assert fix_location(bad, q(3.14, 101.69), 900) == q(3.14, 101.69)              # heals on the next real fix
+    assert fix_location({"lat": 0.612, "lng": 100.3}, q(6.12, 100.3), 900) == q(6.12, 100.3)  # lat case

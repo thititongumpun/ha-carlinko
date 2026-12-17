@@ -475,6 +475,15 @@ def _km(a: tuple[float, float], b: tuple[float, float]) -> float:
     return 2 * 6371.0088 * math.asin(math.sqrt(h))
 
 
+def _shifted(p: tuple[float, float]):
+    """`p` with each coordinate x10 / x100, skipping results off the globe."""
+    for i, k in _LOC_SHIFTS:
+        q = list(p)
+        q[i] = round(q[i] * k, 6)
+        if abs(q[0]) <= 90 and abs(q[1]) <= 180:
+            yield q[0], q[1]
+
+
 def fix_location(prev: dict | None, loc: dict, elapsed_s: float) -> dict | None:
     """Repair a fix with a shifted decimal point, or None to drop it and keep `prev`.
 
@@ -482,7 +491,7 @@ def fix_location(prev: dict | None, loc: dict, elapsed_s: float) -> dict | None:
     allowance and the location cannot freeze forever.
     """
     if prev is None:
-        # shortcut: a first fix is not checked (openlinko re-reads it 45 s later), add a confirm read if a shifted first fix is ever reported
+        # shortcut: a first fix is not checked (openlinko re-reads it 45 s later); a shifted one heals on the next real fix via the prev-shift check below
         return loc
     try:
         a = (float(prev.get("lat")), float(prev.get("lng")))
@@ -492,19 +501,13 @@ def fix_location(prev: dict | None, loc: dict, elapsed_s: float) -> dict | None:
     d = _km(a, p)
     allow = LOC_VMAX_KMH * max(elapsed_s, 0) / 3600 + LOC_SLACK_KM
     if d > LOC_REPAIR_KM:
-        cands = []
-        for i, k in _LOC_SHIFTS:
-            q = list(p)
-            q[i] = round(q[i] * k, 6)
-            if abs(q[0]) > 90 or abs(q[1]) > 180:
-                continue
-            dq = _km(a, (q[0], q[1]))
-            if dq <= allow and dq * 10 < d:
-                cands.append((dq, q))
+        cands = [(dq, q) for q in _shifted(p) if (dq := _km(a, q)) <= allow and dq * 10 < d]
         if cands:
             q = min(cands)[1]
             # the cloud's address was geocoded from the wrong place
             return {**loc, "lat": q[0], "lng": q[1], "address": None}
+    if any((dq := _km(q, p)) <= allow and dq * 10 < d for q in _shifted(a)):
+        return loc  # prev was the shifted one (e.g. an unchecked first fix): accept the real fix
     if (abs(p[1]) <= 18 or abs(p[0]) <= 9) and d > allow:  # the bands a shifted value falls into
         return None
     return loc
