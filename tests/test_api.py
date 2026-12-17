@@ -264,7 +264,10 @@ def test_control_verdict():
     assert control_verdict("740100", "SN123__74010000") == (True, None)
     assert control_verdict("741001", "SN123__74100196")[1] == "key detected inside the car"
     assert "not authorised" in control_verdict("740100", "SN123__74010044")[1]
-    assert control_verdict("740100", "SN123__740100AB") == (False, "car refused (code 0xAB)")
+    assert control_verdict("740100", "SN123__74010021") == (False, "a door is open")   # non-A/C command now named
+    assert control_verdict("740100", "SN123__74010096")[1] == "key detected inside the car"
+    assert control_verdict("741001", "SN123__741001AB")[1] == "not charging"
+    assert control_verdict("740100", "SN123__740100EE") == (False, "car refused (code 0xEE)")  # was 0xAB
     assert control_verdict("740100", "") == (True, None)  # no verdict to judge
 
 
@@ -312,8 +315,8 @@ def test_0x44_on_old_token_logs_in_once_and_resends():
     with pytest.raises(CarlinkoError, match="not authorised"):
         asyncio.run(api.remote_control("1", "SN", "740100"))
 
-    api = _FakeApi(["SN__740100AB"])  # other refusals never trigger a login
-    with pytest.raises(CarlinkoError, match="0xAB"):
+    api = _FakeApi(["SN__740100EE"])  # other refusals never trigger a login
+    with pytest.raises(CarlinkoError, match="0xEE"):
         asyncio.run(api.remote_control("1", "SN", "740100"))
     assert api.logins == 0
 

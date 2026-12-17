@@ -364,18 +364,48 @@ def charge_target(state: dict[str, Any], battery_kwh: float) -> float | None:
 
 _CONTROL_KEY_PREFIX = bytes.fromhex("A0F47CB6677BE6A3")
 
-# Car-side refusal codes for A/C (RESULT byte), from the app's module_en.json via openlinko.
-_AC_REFUSALS = {
-    "2A": "vehicle in motion",
-    "93": "vehicle not in remote mode",
+# Car-side refusal codes (RESULT byte) for every 74xx command, from jebentancour const.py;
+# 44 is handled first as NO_PERMISSION.
+_REFUSALS = {
+    "04": "not supported by this car",
+    "21": "a door is open",
+    "22": "a door is unlocked",
     "23": "vehicle is started",
+    "25": "cannot lock while the vehicle is on",
+    "2A": "vehicle in motion",
+    "2B": "the bonnet is open",
+    "35": "the trunk is ajar",
+    "4D": "vehicle in maintenance mode",
+    "66": "car control system error",
+    "75": "firmware update in progress",
+    "91": "driver is seated",
+    "92": "A/C temperature not set",
+    "93": "vehicle not in remote mode",
     "94": "high-voltage fault",
     "95": "battery too low",
     "96": "key detected inside the car",
-    "22": "a door is unlocked",
+    "97": "the trunk is open",
+    "98": "VIN mismatch",
     "99": "T-Box authentication failed",
     "9A": "not in P",
     "9B": "hazard lights are on",
+    "9C": "vehicle fault",
+    "9D": "high-voltage fault",
+    "9E": "state of charge too low",
+    "9F": "vehicle is unlocked",
+    "A0": "battery abnormal",
+    "A1": "vehicle fault",
+    "A2": "engine not off",
+    "A3": "remote start limit reached",
+    "A4": "remote start limit reached",
+    "A5": "vehicle fault",
+    "A6": "oil level low",
+    "A7": "temperature too high",
+    "A8": "battery low",
+    "A9": "not in P",
+    "AB": "not charging",
+    "AC": "fast charging stopped",
+    "B0": "child presence detected",
 }
 
 
@@ -426,7 +456,7 @@ def control_verdict(opcode: str, reply: str) -> tuple[bool, str | None]:
         return True, None
     if res == "44":
         return False, NO_PERMISSION
-    reason = _AC_REFUSALS.get(res) if op[2:4] == "10" else None
+    reason = _REFUSALS.get(res)
     return False, reason or f"car refused (code 0x{res})"
 
 
