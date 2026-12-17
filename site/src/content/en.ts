@@ -135,6 +135,15 @@ export default {
     reconfTitle: 'Switching accounts',
     reconf:
       '<strong>Settings → Devices &amp; services → CarLinko → ⋮ → Reconfigure</strong> (v0.0.18+) and sign in with the other account. Entities, history and dashboards are kept.',
+    realtimeTitle: 'Realtime updates (optional)',
+    realtime: [
+      'Turn it on in <strong>Settings → Devices &amp; services → CarLinko → Configure</strong> with the <strong>Realtime updates</strong> toggle. Saving reloads the integration.',
+      'It runs <strong>alongside the 60 s poll</strong>. Polling stays the source of truth.',
+      '<strong>The connection is not encrypted.</strong> CarLinko serves the socket over <code>ws://</code>, so your login token travels in plain text. That is why it is off by default.',
+      'The socket <strong>never logs in by itself</strong>. It reuses the token that polling keeps fresh. If the token is refused, it waits and reconnects later.',
+      'While it is on, a diagnostic sensor <strong>Last realtime update</strong> (<code>last_push</code>) shows when the last push arrived.',
+      'A parked car may push nothing for hours; that is normal. The socket reconnects after 60 min of silence.',
+    ],
   },
 
   card: {
@@ -183,7 +192,7 @@ export default {
       '<strong>A/C temperature</strong> is runtime-confirmed on the Omoda C5 EV. The Jaecoo J5 and Tiggo 7 encode it differently, so there the slider is likely refused or shows the wrong value.',
       '<strong>Tyre pressure</strong> needs direct TPMS. Cars with indirect TPMS report no data and the entities stay unknown.',
       '<strong>Seat ventilation and quick cool</strong> are gated on the capability list, but the reported seat level may be wrong on an Omoda C5. The command side should work.',
-      '<strong>Untested commands (v0.0.31).</strong> Seat heating, windshield and steering-wheel heating, air purifier, sunshade, rear defog, engine on / off, A/C level and quick heat come from another project’s static decode and have not been tried on any car. Each appears only where the car’s capability list says it has the feature (an Omoda C5 shows quick heat only). Open an issue if one works or fails.',
+      '<strong>Untested commands (v0.0.32).</strong> Seat heating, windshield and steering-wheel heating, air purifier, sunshade, rear defog, engine on / off, A/C level and quick heat come from another project’s static decode and have not been tried on any car. Each appears only where the car’s capability list says it has the feature (an Omoda C5 shows quick heat only). Open an issue if one works or fails.',
       '<strong>T-Box firmware 2.3.1_051A01R+ (Nov 2026)</strong> rejects plain commands. Since v0.0.18 they are AES-encrypted like the app does, falling back to plain for older firmware.',
       'A frame the car sends while waking up (battery, range or odometer suddenly 0) is ignored and the last good reading kept. Location fixes with a shifted decimal point are repaired or skipped. Within 18° of longitude 0° (most of Europe and Africa) or within 9° of the equator (southern Thailand such as Phuket and Hat Yai, Malaysia, Singapore, Indonesia), a sudden long jump may keep showing the old location until enough time has passed to cover it.',
       'The API is forced to IPv4 because it misbehaves over IPv6 on some ISPs.',

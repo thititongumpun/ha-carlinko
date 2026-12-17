@@ -178,6 +178,9 @@ const cp = { label: t.copy, done: t.copied };
 
         <h3>{t.configure.reconfTitle}</h3>
         <p set:html={t.configure.reconf} />
+
+        <h3>{t.configure.realtimeTitle}</h3>
+        <ul>{t.configure.realtime.map((item) => <li set:html={item} />)}</ul>
       </div>
     </section>
 

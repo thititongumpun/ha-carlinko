@@ -104,6 +104,8 @@ notices, target_soc) are carried over from the current data. One socket per vehi
 started on setup, stopped on unload. Off by default, enabled in a new Options flow
 ("Realtime updates (unencrypted connection)").
 
+Status after v0.0.32: implemented and shipped (README, site EN/TH, 48 tests).
+
 ## Non-goals
 
 - Bluetooth (jebentancour's BLE mode).

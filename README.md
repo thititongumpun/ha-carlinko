@@ -122,9 +122,24 @@ sign-outs.
 To switch an existing setup: **Settings → Devices & services → CarLinko → ⋮ → Reconfigure** (v0.0.18+)
 and sign in with the other account. Entities, history and dashboards are kept.
 
+### Realtime updates (optional)
+
+Turn it on in **Settings → Devices & services → CarLinko → Configure** with the **Realtime updates**
+toggle. Saving reloads the integration.
+
+- It runs **alongside the 60 s poll**. Polling stays the source of truth.
+- **The connection is not encrypted.** CarLinko serves the socket over `ws://`, so your login token
+  travels in plain text. That is why it is off by default.
+- The socket **never logs in by itself**. It reuses the token that polling keeps fresh. If the token
+  is refused, it waits and reconnects later.
+- While it is on, a diagnostic sensor **Last realtime update** (`last_push`) shows when the last
+  push arrived.
+- A parked car may push nothing for hours; that is normal. The socket reconnects after 60 min of
+  silence.
+
 ## Lovelace card
 
-Add the resource once: Settings → Dashboards → ⋮ → Resources → `/carlinko/carlinko-card.js?v=0.0.31`, type **JavaScript module**. Then:
+Add the resource once: Settings → Dashboards → ⋮ → Resources → `/carlinko/carlinko-card.js?v=0.0.32`, type **JavaScript module**. Then:
 
 ```yaml
 type: custom:carlinko-card
@@ -230,7 +245,7 @@ Resolution is one raw count, i.e. about 0.2 psi on the C5 and 0.26 psi on the Ti
 - **Seat ventilation and quick cool** are gated on the car's own capability list but the blob byte
   offsets behind the seat levels come from another project's capture and are not yet confirmed on an
   Omoda C5. The command side should work; the reported level may be wrong. Reports welcome.
-- **Untested commands (v0.0.31).** Seat heating, windshield and steering-wheel heating, air purifier,
+- **Untested commands (v0.0.32).** Seat heating, windshield and steering-wheel heating, air purifier,
   sunshade, rear defog, engine on / off, A/C level and quick heat come from another project's static
   decode and have not been tried on any car. Each appears only where the car's capability list says it
   has the feature (an Omoda C5 shows quick heat only).
