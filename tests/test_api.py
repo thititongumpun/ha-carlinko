@@ -73,13 +73,13 @@ def test_parse_blob_sample():
     assert s["charge_remain_min"] is None  # 0x3FF sentinel
     assert s["charge_power_kw"] is None  # idle
     assert s["tyre_fl_pressure"] is None  # 0xFF = no TPMS reading
-    assert len(s) == 41
+    assert len(s) == 52
 
 
 def test_parse_blob_short_is_lenient():
     s = parse_blob("7700")
     assert s["battery_pct"] is None
-    assert len(s) == 41
+    assert len(s) == 52
 
 
 def test_parse_blob_comfort_bytes():
@@ -522,3 +522,37 @@ def test_frame_ok_rejects_wake_up_frames():
     assert frame_ok(prev, {**prev, "odometer": 12054}, 60, 0)                # 250 km/h * 60 s + 50 = 54.2 km
     assert not frame_ok(prev, {**prev, "odometer": 12055}, 60, 0)
     assert frame_ok(prev, {**prev, "battery_pct": 0}, 60, 3)                 # 3 rejects in a row: accept
+
+
+def test_parse_blob_comfort_and_status_bytes():
+    s = parse_blob(_patch(_patch(LIVE, 16, "0BB8"), 26, "01"))
+    assert s["engine_rpm"] == 3000 and s["ac_compressor"] is True
+    assert parse_blob(LIVE)["defrost_front"] is False                       # b42 = 00
+    assert parse_blob(_patch(LIVE, 42, "01"))["defrost_front"] is True
+    assert parse_blob(_patch(LIVE, 66, "01"))["air_purifier"] is True
+    on = _patch(LIVE, 23, "01")
+    assert parse_blob(_patch(on, 67, "02"))["ac_level"] == "high"
+    assert parse_blob(_patch(on, 67, "00"))["ac_level"] == "low"
+    assert parse_blob(_patch(_patch(LIVE, 23, "00"), 67, "02"))["ac_level"] is None  # A/C off
+    long = LIVE + "01" + "01" + "00040102"                                   # b73..b78
+    s = parse_blob(long)
+    assert s["sunshade"] is True and s["rear_defog"] is True
+    assert [s[f"tyre_{p}_state"] for p in ("fl", "fr", "rl", "rr")] == [
+        "normal", "under_inflated", "insufficient", "incompatible"]
+    short = parse_blob(SAMPLE)                                               # 73 bytes: b73+ missing
+    assert short["sunshade"] is None and short["rear_defog"] is None and short["tyre_fl_state"] is None
+    assert len(s) == len(short) == 52
+
+
+def test_caps_new_flags_and_c5_gating():
+    c = caps({"vehicleControlConfig": C5_CONFIG})
+    for k in ("engine", "sunshade", "rear_defog", "ac_level", "tpms_indirect", "purify",
+              "windshield_heat", "steer_heat"):
+        assert c[k] is False, k
+    assert c["quick_heat"] is True
+    assert all(c[f"seat_heat_{p}"] == 0 for p in ("l", "r", "lr", "rr"))
+    full = caps({"vehicleControlConfig": json.dumps({
+        "Engine": True, "sunroofSunshade": True, "tirePressureType": 2,
+        "A/C": {"rearWindowDefog": True, "HighLowGear": True}})})
+    assert all(full[k] for k in ("engine", "sunshade", "rear_defog", "ac_level", "tpms_indirect"))
+    assert caps({"vehicleControlConfig": json.dumps({"tirePressureType": "x"})})["tpms_indirect"] is False

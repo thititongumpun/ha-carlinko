@@ -117,6 +117,10 @@ def sign(params: dict, ts: str) -> str:
 _TYRES = ("fl", "fr", "rl", "rr")
 # Fallback raw-byte -> kPa factor when the model's config has no formula; C5-confirmed.
 TPMS_SCALE = 1.375
+# b67 while the A/C runs; b75-78 per-wheel indirect-TPMS state (jebentancour blob.py)
+_AC_LEVELS = {0: "low", 2: "high"}
+_TYRE_STATES = {0: "normal", 1: "insufficient", 2: "incompatible", 3: "normal",
+                4: "under_inflated", 5: "normal", 6: "normal", 7: "normal"}
 
 # Seat comfort levels, one byte each (0 = off, 1-3 = level). Offsets from the
 # ha-carlinko project's live capture; 35 and 40 are skipped there too.
@@ -157,11 +161,18 @@ _BLOB_KEYS = (
     "fuel_consumption",
     "windshield_heat",
     "steer_heat",
-) + tuple(f"tyre_{pos}_{m}" for m in ("pressure", "temp") for pos in _TYRES) + tuple(_SEATS)
+    "ac_compressor",
+    "engine_rpm",
+    "defrost_front",
+    "air_purifier",
+    "ac_level",
+    "sunshade",
+    "rear_defog",
+) + tuple(f"tyre_{pos}_{m}" for m in ("pressure", "temp", "state") for pos in _TYRES) + tuple(_SEATS)
 
 
 def parse_blob(hex_str: str, tpms_scale: float = TPMS_SCALE) -> dict[str, Any]:
-    """Decode the 73-byte telemetry blob. All 19 keys always present.
+    """Decode the telemetry blob (73 bytes, 79 on newer T-Boxes). All 52 keys always present.
 
     A short/odd blob yields ``None`` for the fields it cannot reach; only a
     non-hex string is an error (that is a protocol violation, not a short read).
@@ -242,6 +253,21 @@ def parse_blob(hex_str: str, tpms_scale: float = TPMS_SCALE) -> dict[str, Any]:
     sh = u8(65)
     out["steer_heat"] = None if sh is None else sh != 0
 
+    def flag(i: int) -> bool | None:
+        v = u8(i)
+        return None if v is None else v != 0
+
+    # ponytail: offsets from jebentancour blob.py, unconfirmed on this car; b73+ only on long blobs
+    out["engine_rpm"] = u16(16)
+    out["ac_compressor"] = flag(26)
+    out["defrost_front"] = flag(42)
+    out["air_purifier"] = flag(66)
+    out["ac_level"] = _AC_LEVELS.get(u8(67)) if out["ac_on"] else None  # meaningless with the A/C off
+    out["sunshade"] = flag(73)
+    out["rear_defog"] = flag(74)
+    for i, pos in enumerate(_TYRES):
+        out[f"tyre_{pos}_state"] = _TYRE_STATES.get(u8(75 + i))
+
     # TPMS, order FL, FR, RL, RR: b44-47 pressure, b48-51 temperature.
     # kPa = raw * tpms_scale, per model from vehicleControlConfig (C5 1.373:
     # 199/201 -> 39.6/40.0 psi, app shows 40; Tiggo 8 PHEV 1.779, issue #3).
@@ -287,6 +313,8 @@ _CAP_FLAGS = {
     "windows_vent": "WindowsVent",
     "sunroof": "Sunroof",
     "sunroof_tilt": "SunroofTilting",
+    "engine": "Engine",
+    "sunshade": "sunroofSunshade",
     "soc_limit": "socUpperLimit",  # the app shows the charge-limit slider
 }
 
@@ -297,6 +325,8 @@ _CAP_AC_FLAGS = {
     "quick_heat": "RapidHeat",
     "defog": "Defogging",
     "purify": "AirPurification",
+    "rear_defog": "rearWindowDefog",
+    "ac_level": "HighLowGear",
 }
 
 # Seat key -> (enable flag, per-level list). Rear left and right share a flag.
@@ -349,6 +379,10 @@ def caps(row: dict[str, Any]) -> dict[str, Any]:
     # An OMODA C5 reports PowerLiftgate but not Trunk; either means "it opens".
     out["liftgate"] = bool(cfg.get("PowerLiftgate") or cfg.get("Trunk"))
     out["phev"] = bool(cfg.get("fuelConsumption"))
+    try:  # 1 direct (default), 2 indirect: per-wheel state only, 3 none
+        out["tpms_indirect"] = int(cfg.get("tirePressureType") or 1) == 2
+    except (TypeError, ValueError):
+        out["tpms_indirect"] = False
     out["tpms_scale"] = _tpms_scale(cfg, str(row.get("model") or ""))
     return out
 
