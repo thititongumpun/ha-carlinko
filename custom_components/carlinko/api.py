@@ -45,6 +45,10 @@ class CarlinkoError(Exception):
         self.code = code
 
 
+# CarLinko disabled one account for repeated logins in Nov 2026 (openlinko README)
+LOGIN_CAP = 6  # automatic logins allowed per rolling window
+LOGIN_WINDOW_S = 3600
+
 CHARGE_LIMITS = (80, 90, 100)  # the app's only slider stops; others are untested server-side
 
 
@@ -534,6 +538,7 @@ class CarlinkoApi:
         self.skew_ms = 0
         self._synced = False
         self._user_id = ""
+        self._logins_at: list[float] = []  # monotonic times of automatic login attempts
 
     # --- plumbing -----------------------------------------------------
 
@@ -600,9 +605,9 @@ class CarlinkoApi:
         code = str(payload.get("code"))
         _LOGGER.debug("%s %s -> %s %s", method, path, code, payload.get("msg") or "")
         if code != CODE_OK:
-            msg = str(payload.get("msg") or code)
+            err = CarlinkoError(str(payload.get("msg") or code), code)
             if auth and retry and code in STALE_TOKEN_CODES:
-                await self.login()
+                await self._relogin(err)
                 return await self._request(
                     method,
                     path,
@@ -612,8 +617,18 @@ class CarlinkoApi:
                     auth=auth,
                     retry=False,
                 )
-            raise CarlinkoError(msg, code)
+            raise err
         return payload.get("data")
+
+    async def _relogin(self, err: CarlinkoError) -> None:
+        """Log in again unless LOGIN_CAP automatic logins ran this window; else raise err."""
+        now = time.monotonic()
+        self._logins_at = [t for t in self._logins_at if now - t < LOGIN_WINDOW_S]
+        if len(self._logins_at) >= LOGIN_CAP:
+            _LOGGER.warning("automatic login cap (%d/h) reached, not logging in", LOGIN_CAP)
+            raise err
+        self._logins_at.append(now)  # before the attempt: a failed login still counts
+        await self.login()
 
     async def _sync_clock(self) -> None:
         """Align our timestamps with the server; a skewed clock fails signing."""
@@ -799,7 +814,7 @@ class CarlinkoApi:
                     # login; 0x44 means nothing actuated, so one resend cannot double the command
                     _LOGGER.debug("control %s: 0x44 on an old session, logging in once and resending", opcode)
                     try:
-                        await self.login()
+                        await self._relogin(CarlinkoError(f"{opcode}: {reason}"))
                     except CarlinkoError as err:
                         _LOGGER.debug("re-login after 0x44 failed: %s", err)
                         raise CarlinkoError(f"{opcode}: {reason}") from err

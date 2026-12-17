@@ -455,3 +455,53 @@ def test_fix_location_repairs_or_drops_shifted_coordinates():
     bad = {"lat": 3.14, "lng": 10.169}                                             # shifted first fix after restart
     assert fix_location(bad, q(3.14, 101.69), 900) == q(3.14, 101.69)              # heals on the next real fix
     assert fix_location({"lat": 0.612, "lng": 100.3}, q(6.12, 100.3), 900) == q(6.12, 100.3)  # lat case
+
+
+def test_login_cap_counts_automatic_attempts_only():
+    now = __import__("time").monotonic()
+    api = _FakeApi(["SN__74010044"])
+    api._logins_at = [now] * 6                        # cap spent: 0x44 on an old token does not log in
+    with pytest.raises(CarlinkoError, match="not authorised"):
+        asyncio.run(api.remote_control("1", "SN", "740100"))
+    assert api.logins == 0
+
+    api = _FakeApi(["SN__74010044", "SN__74010000"])
+    api._logins_at = [now - 3601] * 6                 # older than the window: dropped
+    asyncio.run(api.remote_control("1", "SN", "740100"))
+    assert api.logins == 1 and len(api._logins_at) == 1
+
+    api = _FakeApi([])
+    asyncio.run(api.login())                          # config-flow path: not counted
+    assert api._logins_at == []
+
+
+class _Resp:
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *a):
+        return False
+
+    status = 200
+
+    async def json(self, content_type=None):
+        return {"code": "9997", "msg": "token expired"}
+
+
+class _StaleSession:
+    def request(self, *a, **kw):
+        return _Resp()
+
+
+def test_request_stale_token_relogin_is_capped():
+    api = _FakeApi([])
+    api._session, api._synced = _StaleSession(), True
+    with pytest.raises(CarlinkoError) as e:           # under the cap: one login, retry still stale
+        asyncio.run(api.get_vehicles())
+    assert api.logins == 1 and e.value.code == "9997"
+
+    api._logins_at = [__import__("time").monotonic()] * 6
+    with pytest.raises(CarlinkoError) as e:
+        asyncio.run(api.get_vehicles())
+    assert api.logins == 1                            # no new login past the cap
+    assert type(e.value) is CarlinkoError and e.value.code == "9997"   # original error, not CarlinkoAuthError
