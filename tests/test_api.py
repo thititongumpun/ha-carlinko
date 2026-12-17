@@ -314,8 +314,9 @@ def test_0x44_on_old_token_logs_in_once_and_resends():
             raise CarlinkoError("login refused")
 
     api = _LoginFails(["SN__74010044"])  # a failed re-login keeps the car's 0x44 reason
-    with pytest.raises(CarlinkoError, match="not authorised"):
+    with pytest.raises(CarlinkoError, match="not authorised") as e:
         asyncio.run(api.remote_control("1", "SN", "740100"))
+    assert "login limit" not in str(e.value)
 
     api = _FakeApi(["SN__740100EE"])  # other refusals never trigger a login
     with pytest.raises(CarlinkoError, match="0xEE"):
@@ -568,3 +569,27 @@ def test_v0031_opcodes_match_spec():
         "742801", "742901", "740700", "740800")
     assert c.OP_AC_LEVEL == {"low": "742600", "high": "742602"}
     assert not hasattr(c, "OP_SEAT_HEAT_UNUSED")
+
+
+def test_concurrent_relogins_share_one_login():
+    class _Slow(_FakeApi):
+        async def login(self):
+            await asyncio.sleep(0)  # let the second caller reach _relogin while this one logs in
+            return await super().login()
+    api = _Slow([])
+
+    async def both():
+        await asyncio.gather(api._relogin(CarlinkoError("stale", "9997")),
+                             api._relogin(CarlinkoError("stale", "9997")))
+    asyncio.run(both())
+    assert api.logins == 1 and len(api._logins_at) == 1
+
+
+def test_failed_automatic_login_still_counts():
+    class _Fails(_FakeApi):
+        async def login(self):
+            raise CarlinkoError("login refused")
+    api = _Fails([])
+    with pytest.raises(CarlinkoError, match="login refused"):
+        asyncio.run(api._relogin(CarlinkoError("stale", "9997")))
+    assert len(api._logins_at) == 1

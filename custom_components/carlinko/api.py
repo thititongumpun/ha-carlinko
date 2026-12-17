@@ -6,6 +6,7 @@ Home Assistant installed.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -591,6 +592,7 @@ class CarlinkoApi:
         self._synced = False
         self._user_id = ""
         self._logins_at: list[float] = []  # monotonic times of automatic login attempts
+        self._login_lock = asyncio.Lock()  # a poll and a command hitting a stale token log in once
 
     # --- plumbing -----------------------------------------------------
 
@@ -674,13 +676,17 @@ class CarlinkoApi:
 
     async def _relogin(self, err: CarlinkoError) -> None:
         """Log in again unless LOGIN_CAP automatic logins ran this window; else raise err."""
-        now = time.monotonic()
-        self._logins_at = [t for t in self._logins_at if now - t < LOGIN_WINDOW_S]
-        if len(self._logins_at) >= LOGIN_CAP:
-            _LOGGER.warning("automatic login cap (%d/h) reached, not logging in", LOGIN_CAP)
-            raise err
-        self._logins_at.append(now)  # before the attempt: a failed login still counts
-        await self.login()
+        asked = time.monotonic()
+        async with self._login_lock:
+            if self._token_at is not None and self._token_at >= asked:
+                return  # another caller logged in while this one waited
+            now = time.monotonic()
+            self._logins_at = [t for t in self._logins_at if now - t < LOGIN_WINDOW_S]
+            if len(self._logins_at) >= LOGIN_CAP:
+                _LOGGER.warning("automatic login cap (%d/h) reached, not logging in", LOGIN_CAP)
+                raise err
+            self._logins_at.append(now)  # before the attempt: a failed login still counts
+            await self.login()
 
     async def _sync_clock(self) -> None:
         """Align our timestamps with the server; a skewed clock fails signing."""
