@@ -21,8 +21,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import CarlinkoConfigEntry
-from .api import caps
-from .const import OP_AC_TEMP
+from .api import ac_temp_opcode, caps
 from .entity import CarlinkoEntity
 
 
@@ -115,16 +114,15 @@ class CarlinkoServiceNumber(CarlinkoEntity, NumberEntity):
 
 
 class CarlinkoAcTemp(CarlinkoEntity, NumberEntity):
-    """A/C target temperature: reads blob byte 24, writes 7411 + plain °C."""
+    """A/C target temperature: reads blob byte 24 and writes 7411 + the byte in the
+    format the car reports there: plain °C (C5) or 0x80 + 2 × °C (J5/Tiggo, issue #2)."""
 
     _attr_translation_key = "ac_temp_set"
     _attr_device_class = NumberDeviceClass.TEMPERATURE
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
-    # shortcut: fixed C5 range and plain-°C byte; read SetTemperature's range and
-    # the half-degree encoding if a J5/Tiggo owner reports a refusal.
+    # shortcut: fixed C5 range; read SetTemperature's range if another model refuses an end value
     _attr_native_min_value = 15
     _attr_native_max_value = 31
-    _attr_native_step = 1
     _attr_mode = NumberMode.SLIDER
 
     def __init__(self, coordinator, vehicle_id: str) -> None:
@@ -132,8 +130,14 @@ class CarlinkoAcTemp(CarlinkoEntity, NumberEntity):
         self._attr_unique_id = f"{self.vin}_ac_temp_set"
 
     @property
+    def native_step(self) -> float:
+        return 0.5 if self.state_data.get("ac_temp_half") else 1
+
+    @property
     def native_value(self) -> float | None:
         return self.state_data["ac_temp"]
 
     async def async_set_native_value(self, value: float) -> None:
-        await self.coordinator.send(self.vehicle_id, f"{OP_AC_TEMP}{int(value):02X}")
+        await self.coordinator.send(
+            self.vehicle_id, ac_temp_opcode(value, bool(self.state_data.get("ac_temp_half")))
+        )

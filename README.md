@@ -124,7 +124,7 @@ and sign in with the other account. Entities, history and dashboards are kept.
 
 ## Lovelace card
 
-Add the resource once: Settings → Dashboards → ⋮ → Resources → `/carlinko/carlinko-card.js?v=0.0.28`, type **JavaScript module**. Then:
+Add the resource once: Settings → Dashboards → ⋮ → Resources → `/carlinko/carlinko-card.js?v=0.0.29`, type **JavaScript module**. Then:
 
 ```yaml
 type: custom:carlinko-card
@@ -225,7 +225,7 @@ Resolution is one raw count, i.e. about 0.2 psi on the C5 and 0.26 psi on the Ti
 - **Charge limit select** (80 / 90 / 100 %) comes from the fork-documented `targetSoc` REST call. The C5 EV does not support it (set in the car); expected on cars like the Lepas L6, not yet confirmed.
 - **Vehicle notices** are polled every 15 min, so an event can arrive up to 15 min late, and the text follows the account's app language (Thai on a Thai account; English wording is a guess).
 - **Static-decode commands.** A/C on/off, defog, quick cool, seat vent, find car and sunroof opcodes come from the app's decompiled code and are not yet confirmed on every car. Lock/unlock, windows open/close/vent, tailgate and stop-charging are runtime-confirmed (Omoda C5 EV, Jaecoo J5).
-- **A/C temperature** sends `7411` + the plain °C value (`741118` = 24 °C), runtime-confirmed on the Omoda C5 EV, where the target-temperature sensor reads the same plain °C. The Jaecoo J5 and Tiggo 7 encode it as `0x80 + 2 × °C`, so on those cars the slider is likely refused or shows the wrong value; please open an issue if you have one.
+- **A/C temperature** sends `7411` + the plain °C value (`741118` = 24 °C), runtime-confirmed on the Omoda C5 EV, where the target-temperature sensor reads the same plain °C. Cars that report `0x80 + 2 × °C` in that byte (Jaecoo J5, Tiggo 7) get a half-degree slider, and the integration sends the same format back (`7411AC` = 22.0 °C). That format comes from app captures and has not been tested on a real J5 or Tiggo yet; please open an issue if the slider is refused.
 - **Tyre pressure** depends on the car having direct TPMS. Confirmed working on the C5 EV; cars with indirect TPMS report no data and the entities stay unknown.
 - **Seat ventilation and quick cool** are gated on the car's own capability list but the blob byte
   offsets behind the seat levels come from another project's capture and are not yet confirmed on an
@@ -250,7 +250,7 @@ logger:
     custom_components.carlinko: debug
 ```
 
-**"No operation permission" (reply ends in `44`)** means the car's T-Box does not trust the account Home Assistant is logged into. The T-Box keeps its own list of allowed accounts, separate from CarLinko's cloud, so a shared account that can see the car may still be refused. Re-share the car to add it; see [Owner account or shared account](#owner-account-or-shared-account).
+**"No operation permission" (reply ends in `44`)** means the car's T-Box does not trust the account Home Assistant is logged into. The T-Box keeps its own list of allowed accounts, separate from CarLinko's cloud, so a shared account that can see the car may still be refused. A login token that is several days old can cause the same reply, so on a `44` the integration first logs in again and resends the command once. On an owner account that login signs the phone app out, at most about once an hour. If the reply is still `44`, re-share the car; see [Owner account or shared account](#owner-account-or-shared-account).
 
 Each command logs a line like `control 740100 (encrypted) -> 74010000`. The part after `->` is the car's reply: `74<cmd><state><result>`, where result `00` means done. A bare `7404` means the T-Box could not read the command frame. Every API call also logs its path and response code. Logs never contain your password or VIN; review them before posting anyway.
 

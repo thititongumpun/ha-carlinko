@@ -1,5 +1,6 @@
 """Offline checks for signing and blob decoding. No HA, no network."""
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -11,7 +12,9 @@ from pathlib import Path
 import pytest
 
 from carlinko.api import (
+    CarlinkoApi,
     CarlinkoError,
+    ac_temp_opcode,
     caps,
     charge_notice,
     charge_target,
@@ -68,13 +71,13 @@ def test_parse_blob_sample():
     assert s["charge_remain_min"] is None  # 0x3FF sentinel
     assert s["charge_power_kw"] is None  # idle
     assert s["tyre_fl_pressure"] is None  # 0xFF = no TPMS reading
-    assert len(s) == 40
+    assert len(s) == 41
 
 
 def test_parse_blob_short_is_lenient():
     s = parse_blob("7700")
     assert s["battery_pct"] is None
-    assert len(s) == 40
+    assert len(s) == 41
 
 
 def test_parse_blob_comfort_bytes():
@@ -265,6 +268,56 @@ def test_control_verdict():
     assert control_verdict("740100", "") == (True, None)  # no verdict to judge
 
 
+class _FakeApi(CarlinkoApi):
+    """remote_control() against scripted control replies; no network."""
+
+    def __init__(self, replies):
+        super().__init__(None, "a", "p")
+        self.replies, self.sent, self.logins = list(replies), [], 0
+
+    async def _post_control(self, vehicle_id, device_sn, data):
+        self.sent.append(data)
+        return "" if data == "77" else self.replies.pop(0)
+
+    async def user_id(self):
+        return ""  # no uid: plain frames only
+
+    async def login(self):
+        self.logins += 1
+        self._token_at = __import__("time").monotonic()
+        return "t"
+
+
+def test_0x44_on_old_token_logs_in_once_and_resends():
+    api = _FakeApi(["SN__74010044", "SN__74010000"])
+    asyncio.run(api.remote_control("1", "SN", "740100"))
+    assert api.logins == 1 and api.sent == ["77", "740100", "740100"]
+
+    api = _FakeApi(["SN__74010044", "SN__74010044"])
+    with pytest.raises(CarlinkoError, match="fresh login did not help"):
+        asyncio.run(api.remote_control("1", "SN", "740100"))
+    assert api.logins == 1  # no second retry
+
+    api = _FakeApi(["SN__74010044"])
+    api._token_at = __import__("time").monotonic()  # just logged in: allow-list, no retry
+    with pytest.raises(CarlinkoError, match="session is fresh"):
+        asyncio.run(api.remote_control("1", "SN", "740100"))
+    assert api.logins == 0
+
+    class _LoginFails(_FakeApi):
+        async def login(self):
+            raise CarlinkoError("login refused")
+
+    api = _LoginFails(["SN__74010044"])  # a failed re-login keeps the car's 0x44 reason
+    with pytest.raises(CarlinkoError, match="not authorised"):
+        asyncio.run(api.remote_control("1", "SN", "740100"))
+
+    api = _FakeApi(["SN__740100AB"])  # other refusals never trigger a login
+    with pytest.raises(CarlinkoError, match="0xAB"):
+        asyncio.run(api.remote_control("1", "SN", "740100"))
+    assert api.logins == 0
+
+
 def _patch(blob: str, at: int, hex_bytes: str) -> str:
     b = bytearray.fromhex(blob)
     b[at : at + len(hex_bytes) // 2] = bytes.fromhex(hex_bytes)
@@ -291,6 +344,21 @@ def test_parse_blob_phev_fuel():
     assert parse_blob(SAMPLE)["fuel_pct"] == 0  # BEV
     assert caps({"vehicleControlConfig": json.dumps({"fuelConsumption": True})})["phev"] is True
     assert caps({"vehicleControlConfig": C5_CONFIG})["phev"] is False
+
+
+def test_ac_temp_plain_and_half_degree():
+    s = parse_blob(_patch(LIVE, 24, "18"))  # C5: plain °C
+    assert (s["ac_temp"], s["ac_temp_half"]) == (24, False)
+    s = parse_blob(_patch(LIVE, 24, "AC"))  # J5/Tiggo: 0x80 + 2 x 22.0 (issue #2)
+    assert (s["ac_temp"], s["ac_temp_half"]) == (22.0, True)
+    assert parse_blob(_patch(LIVE, 24, "AD"))["ac_temp"] == 22.5
+    assert parse_blob(LIVE)["ac_temp"] == 41  # C5 live capture: plain, not range-checked
+    for raw in ("FF", "80"):  # no reading: never switches the C5 to the half-degree format
+        s = parse_blob(_patch(LIVE, 24, raw))
+        assert (s["ac_temp"], s["ac_temp_half"]) == (None, False), raw
+    assert ac_temp_opcode(24, False) == "741118"  # C5, live-confirmed
+    assert ac_temp_opcode(22.0, True) == "7411AC"  # J5/Tiggo app capture
+    assert ac_temp_opcode(22.5, True) == "7411AD"
 
 
 def test_target_soc():

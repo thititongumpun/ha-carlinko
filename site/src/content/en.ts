@@ -190,7 +190,7 @@ export default {
     troubleTitle: 'Troubleshooting',
     trouble: [
       'A command the car refuses fails in Home Assistant with the car’s reason (e.g. <em>key detected inside the car</em>, <em>no operation permission</em>) instead of silently doing nothing.',
-      '<strong>“No operation permission” (reply ends in <code>44</code>)</strong> means the car’s T-Box does not trust the account Home Assistant uses. Re-share the car to add it; see <a href="#account">Owner account or shared account</a>.',
+      '<strong>“No operation permission” (reply ends in <code>44</code>)</strong> means the car’s T-Box does not trust the account Home Assistant uses. An old login token can cause the same reply, so the integration first logs in again and resends the command once. If it still fails, re-share the car; see <a href="#account">Owner account or shared account</a>.',
       'For detail, use <strong>Settings → Devices &amp; services → CarLinko → ⋮ → Enable debug logging</strong>, press the control, then <strong>Disable debug logging</strong> to download the log. Or in <code>configuration.yaml</code>:',
     ],
     logNote:

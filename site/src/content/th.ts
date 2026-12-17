@@ -191,7 +191,7 @@ const th: typeof en = {
     troubleTitle: 'แก้ปัญหา',
     trouble: [
       'ถ้ารถปฏิเสธคำสั่ง Home Assistant จะแจ้งเหตุผลจากรถ (เช่น <em>key detected inside the car</em> หรือ <em>no operation permission</em>) แทนที่จะเงียบไป',
-      '<strong>“No operation permission” (คำตอบลงท้ายด้วย <code>44</code>)</strong> แปลว่า T-Box ของรถไม่รู้จักบัญชีที่ Home Assistant ใช้อยู่ ให้แชร์รถใหม่ ดู<a href="#account">ใช้บัญชีเจ้าของรถ หรือบัญชีที่แชร์</a>',
+      '<strong>“No operation permission” (คำตอบลงท้ายด้วย <code>44</code>)</strong> แปลว่า T-Box ของรถไม่รู้จักบัญชีที่ Home Assistant ใช้อยู่ โทเค็นล็อกอินที่เก่าหลายวันก็ทำให้ขึ้นแบบนี้ได้ integration จึงล็อกอินใหม่แล้วส่งคำสั่งซ้ำให้หนึ่งครั้งก่อน ถ้ายังไม่ผ่าน ให้แชร์รถใหม่ ดู<a href="#account">ใช้บัญชีเจ้าของรถ หรือบัญชีที่แชร์</a>',
       'ดูรายละเอียดเพิ่มได้ที่ <strong>Settings → Devices &amp; services → CarLinko → ⋮ → Enable debug logging</strong> กดสั่งงานที่มีปัญหา แล้วกด <strong>Disable debug logging</strong> เพื่อดาวน์โหลด log หรือเพิ่มใน <code>configuration.yaml</code>',
     ],
     logNote:

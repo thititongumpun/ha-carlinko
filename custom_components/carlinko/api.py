@@ -25,6 +25,7 @@ from .const import (
     API_VERSION,
     CODE_OK,
     DEFAULT_REGION,
+    OP_AC_TEMP,
     OP_INIT,
     SIGN_KEY,
     STALE_TOKEN_CODES,
@@ -137,6 +138,7 @@ _BLOB_KEYS = (
     "odometer",
     "ac_on",
     "ac_temp",
+    "ac_temp_half",
     "battery_pct",
     "range_km",
     "consumption",
@@ -193,7 +195,12 @@ def parse_blob(hex_str: str, tpms_scale: float = TPMS_SCALE) -> dict[str, Any]:
     # so the earlier "inverted" reading was wrong. Values above 1 are unconfirmed.
     ac = u8(23)
     out["ac_on"] = None if ac is None else ac != 0
-    out["ac_temp"] = u8(24)
+    # b24: C5 reports plain °C; J5/Tiggo report 0x80 + 2 × °C (half degrees, issue #2)
+    # only 0x9F-0xBD (15.5-30.5 °C) counts as half-degree; other high bytes (0xFF) are no reading.
+    # The C5 has been seen with plain 41 here, so plain values are not range-checked.
+    t = u8(24)
+    out["ac_temp_half"] = t is not None and 0x9F <= t <= 0xBD
+    out["ac_temp"] = (t - 0x80) / 2 if out["ac_temp_half"] else None if t is None or t >= 0x80 else t
     out["battery_pct"] = u8(28)
     out["range_km"] = u16(29)
     out["consumption"] = scale(u8(55), 0.1, 1)
@@ -391,6 +398,15 @@ def _frame_rejected(opcode: str, reply: str) -> bool:
     return opcode.upper().startswith("74") and tail.startswith("74") and len(tail) == 4
 
 
+def ac_temp_opcode(celsius: float, half: bool) -> str:
+    """7411 + the target in the car's own byte-24 format: plain °C, or 0x80 + 2 × °C."""
+    return f"{OP_AC_TEMP}{0x80 + round(celsius * 2) if half else round(celsius):02X}"
+
+
+NO_PERMISSION = "no operation permission: this account is not authorised on the car's T-Box"
+FRESH_TOKEN_S = 3600  # a 0x44 on a session younger than this is the T-Box allow-list, not a stale token
+
+
 def control_verdict(opcode: str, reply: str) -> tuple[bool, str | None]:
     """(done, reason) from a ``<deviceSn>__74<CMD><STATE><RESULT>`` reply; RESULT 00 = done.
 
@@ -405,7 +421,7 @@ def control_verdict(opcode: str, reply: str) -> tuple[bool, str | None]:
     if res == "00":
         return True, None
     if res == "44":
-        return False, "no operation permission: this account is not authorised on the car's T-Box"
+        return False, NO_PERMISSION
     reason = _AC_REFUSALS.get(res) if op[2:4] == "10" else None
     return False, reason or f"car refused (code 0x{res})"
 
@@ -427,6 +443,7 @@ class CarlinkoApi:
         self.region = (region or DEFAULT_REGION).lower()
         self.base = API_HOST.format(region=self.region)
         self.token = token
+        self._token_at: float | None = None  # monotonic login time; None = age unknown (stored token)
         self.skew_ms = 0
         self._synced = False
         self._user_id = ""
@@ -567,6 +584,7 @@ class CarlinkoApi:
             raise CarlinkoAuthError("login succeeded but no token returned", code)
 
         self.token = str(token)
+        self._token_at = time.monotonic()
         return self.token
 
     async def get_vehicles(self) -> list[dict]:
@@ -685,6 +703,23 @@ class CarlinkoApi:
             reply = await self._post_control(vehicle_id, device_sn, data)
             ok, reason = control_verdict(opcode, reply)
             _LOGGER.debug("control %s (%s) -> %s", opcode, mode, _reply_tail(reply))
+            if reason == NO_PERMISSION:
+                if self._token_at is not None and time.monotonic() - self._token_at < FRESH_TOKEN_S:
+                    reason += " (the session is fresh, so re-share the car with this account)"
+                else:
+                    # an old token keeps reading telemetry but the T-Box answers 0x44 until a new
+                    # login; 0x44 means nothing actuated, so one resend cannot double the command
+                    _LOGGER.debug("control %s: 0x44 on an old session, logging in once and resending", opcode)
+                    try:
+                        await self.login()
+                    except CarlinkoError as err:
+                        _LOGGER.debug("re-login after 0x44 failed: %s", err)
+                        raise CarlinkoError(f"{opcode}: {reason}") from err
+                    reply = await self._post_control(vehicle_id, device_sn, data)
+                    ok, reason = control_verdict(opcode, reply)
+                    _LOGGER.debug("control %s (%s, after login) -> %s", opcode, mode, _reply_tail(reply))
+                    if reason == NO_PERMISSION:
+                        reason += " (a fresh login did not help, so re-share the car with this account)"
             if ok:
                 return
             if not _frame_rejected(opcode, reply):
