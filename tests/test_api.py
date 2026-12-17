@@ -1,6 +1,7 @@
 """Offline checks for signing and blob decoding. No HA, no network."""
 
 import asyncio
+import logging
 import base64
 import hashlib
 import hmac
@@ -638,3 +639,13 @@ def test_ws_url_never_logs_in():
     assert asyncio.run(_Disc("ftp://x").ws_url("SN1")) == fb
     api = _Disc(CarlinkoError("stale", "9997"))
     assert asyncio.run(api.ws_url("SN1")) == fb and api.logins == 0
+
+
+def test_ws_url_logs_endpoint_without_path(caplog):
+    class _Disc(_FakeApi):
+        async def _request(self, method, path, **kw):
+            return "https://h.example:4002/x?token=SECRET"
+    with caplog.at_level(logging.DEBUG, logger="carlinko.api"):
+        assert asyncio.run(_Disc([]).ws_url("SN1")) == "wss://h.example:4002/x?token=SECRET"
+    assert "push endpoint wss://h.example:4002 (fallback=False)" in caplog.text
+    assert "SECRET" not in caplog.text

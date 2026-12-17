@@ -18,6 +18,7 @@ import re
 import time
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 import aiohttp
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
@@ -850,12 +851,21 @@ class CarlinkoApi:
             )
         except CarlinkoError:
             url = None
+        ws = None
         if isinstance(url, str):
             if url.startswith(("ws://", "wss://")):
-                return url
-            if url.startswith(("http://", "https://")):
-                return "ws" + url[4:]
-        return WS_FALLBACK.format(region=self.region)
+                ws = url
+            elif url.startswith(("http://", "https://")):
+                ws = "ws" + url[4:]
+        fallback = ws is None
+        if fallback:
+            ws = WS_FALLBACK.format(region=self.region)
+        # scheme, host and port only: path or query could carry a secret
+        parts = urlsplit(ws)
+        _LOGGER.debug(
+            "push endpoint %s://%s:%s (fallback=%s)", parts.scheme, parts.hostname, parts.port, fallback
+        )
+        return ws
 
     async def user_id(self) -> str:
         """Numeric account id; the encrypted control frame embeds it."""
