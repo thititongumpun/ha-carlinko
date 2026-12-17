@@ -677,7 +677,8 @@ class CarlinkoApi:
         return data if isinstance(data, dict) else {}
 
     async def locate(self, device_sn: str) -> dict[str, Any]:
-        body = {"sn": str(device_sn), "showAddress": 1, "timestamp": self._ts()}
+        # showAddress is inverted: 0 returns the address, 1 returns null (openlinko docs/api-map.md)
+        body = {"sn": str(device_sn), "showAddress": 0, "timestamp": self._ts()}
         data = await self._request(
             "POST", "/maps/deviceLocate", body=body, sign_params=body
         )

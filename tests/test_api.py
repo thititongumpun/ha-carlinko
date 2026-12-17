@@ -421,3 +421,14 @@ def test_parse_blob_consumption_12bit_and_regen():
     assert parse_blob(_patch(LIVE, 54, "2088"))["consumption"] == 13.6  # other nibbles: no sign
     assert parse_blob(LIVE[:110])["consumption"] is None  # 55 bytes: b55 missing
     assert parse_blob("7700")["consumption"] is None
+
+
+def test_locate_asks_for_the_address():
+    class _Api(CarlinkoApi):
+        async def _request(self, method, path, *, body=None, **kw):
+            self.body = dict(body)
+            return {"lat": 13.7, "lng": 100.5, "address": "Bangkok"}
+
+    api = _Api(None, "a", "p")
+    assert asyncio.run(api.locate("SN"))["address"] == "Bangkok"
+    assert api.body["showAddress"] == 0  # inverted flag: 0 returns the address
