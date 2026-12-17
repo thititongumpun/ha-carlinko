@@ -72,3 +72,14 @@ OP_INIT = "77"
 
 CONF_ACCOUNT = "account"
 CONF_TOKEN = "token"
+CONF_REALTIME = "realtime"
+
+WS_FALLBACK = "ws://wss-cqr-{region}.hzhjcl.com:4002/"
+WS_PUSH_MSG = "来新消息了"  # msg of an unprompted push; replies to our own frames say "成功"
+WS_HEARTBEAT_S = 5
+WS_REPLY_TIMEOUT_S = 15
+WS_LOGIN_TIMEOUT_S = 10
+WS_SILENCE_S = 3600
+WS_BACKOFF_MIN_S = 3
+WS_BACKOFF_MAX_S = 120
+WS_STABLE_S = 120

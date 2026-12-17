@@ -23,8 +23,10 @@ from carlinko.api import (
     fix_location,
     frame_ok,
     last_charge,
+    merge_push,
     notice_time,
     parse_blob,
+    push_blob,
     sign,
     target_soc,
 )
@@ -593,3 +595,44 @@ def test_failed_automatic_login_still_counts():
     with pytest.raises(CarlinkoError, match="login refused"):
         asyncio.run(api._relogin(CarlinkoError("stale", "9997")))
     assert len(api._logins_at) == 1
+
+
+def test_push_blob_only_unprompted():
+    push = json.dumps({"action": 6, "msg": "来新消息了", "data": LIVE})
+    assert push_blob(push) == LIVE
+    assert push_blob(json.dumps({"action": 6, "msg": "成功", "data": LIVE})) is None  # cached reply
+    assert push_blob(json.dumps({"action": 0, "msg": "来新消息了", "data": LIVE})) is None
+    assert push_blob(json.dumps({"action": 6, "msg": "来新消息了", "data": 5})) is None
+    assert push_blob("not json") is None and push_blob("[1]") is None
+
+
+def test_merge_push_keeps_poll_only_fields():
+    prev = {"online": True, "target_soc": 90, "last_charge": {"end_soc": 80}, "last_push": "t", "battery_pct": 1}
+    s = merge_push(prev, LIVE, 1.375)
+    assert s["raw"] == LIVE and s["tyre_fl_pressure"] == 273.6
+    assert (s["online"], s["target_soc"], s["last_charge"], s["last_push"]) == (True, 90, {"end_soc": 80}, "t")
+    assert s["battery_pct"] == parse_blob(LIVE)["battery_pct"]          # blob fields come from the push
+    assert merge_push(None, LIVE, 1.375)["online"] is None
+    with pytest.raises(CarlinkoError):
+        merge_push(prev, "zz", 1.375)
+
+
+def test_ws_url_never_logs_in():
+    class _Disc(_FakeApi):
+        def __init__(self, reply):
+            super().__init__([])
+            self.reply, self.kw = reply, None
+        async def _request(self, method, path, **kw):
+            self.kw = (path, kw)
+            if isinstance(self.reply, Exception):
+                raise self.reply
+            return self.reply
+    api = _Disc("ws://10.0.0.1:4002/")
+    assert asyncio.run(api.ws_url("SN1")) == "ws://10.0.0.1:4002/"
+    assert api.kw[0] == "/netty/getConnect/2/SN1" and api.kw[1]["retry"] is False
+    assert asyncio.run(_Disc("https://h:4002/").ws_url("SN1")) == "wss://h:4002/"
+    fb = "ws://wss-cqr-sea.hzhjcl.com:4002/"
+    assert asyncio.run(_Disc(None).ws_url("SN1")) == fb
+    assert asyncio.run(_Disc("ftp://x").ws_url("SN1")) == fb
+    api = _Disc(CarlinkoError("stale", "9997"))
+    assert asyncio.run(api.ws_url("SN1")) == fb and api.logins == 0

@@ -32,6 +32,8 @@ from .const import (
     SIGN_KEY,
     STALE_TOKEN_CODES,
     USER_AGENT,
+    WS_FALLBACK,
+    WS_PUSH_MSG,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -570,6 +572,26 @@ def fix_location(prev: dict | None, loc: dict, elapsed_s: float) -> dict | None:
     return loc
 
 
+def push_blob(text: str) -> str | None:
+    """Hex blob of an unprompted WebSocket push, else None."""
+    try:
+        msg = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(msg, dict) or msg.get("action") != 6 or msg.get("msg") != WS_PUSH_MSG:
+        return None
+    return msg["data"] if isinstance(msg.get("data"), str) else None
+
+
+def merge_push(prev: dict | None, blob: str, tpms_scale: float) -> dict:
+    """Pushed blob over the last state; poll-only fields carry over."""
+    state = parse_blob(blob, tpms_scale)
+    state["raw"] = blob
+    for key in ("online", "target_soc", "last_charge", "last_push"):
+        state[key] = (prev or {}).get(key)
+    return state
+
+
 class CarlinkoApi:
     """Minimal async client for the endpoints this integration needs."""
 
@@ -814,6 +836,21 @@ class CarlinkoApi:
             "lng": data.get("lng"),
             "address": data.get("address"),
         }
+
+    async def ws_url(self, device_sn: str) -> str:
+        """Push endpoint; never logs in (retry=False), any failure gives the regional fallback."""
+        try:
+            url = await self._request(
+                "GET", f"/netty/getConnect/2/{device_sn}", sign_params={}, retry=False
+            )
+        except CarlinkoError:
+            url = None
+        if isinstance(url, str):
+            if url.startswith(("ws://", "wss://")):
+                return url
+            if url.startswith(("http://", "https://")):
+                return "ws" + url[4:]
+        return WS_FALLBACK.format(region=self.region)
 
     async def user_id(self) -> str:
         """Numeric account id; the encrypted control frame embeds it."""
