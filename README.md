@@ -139,7 +139,7 @@ toggle. Saving reloads the integration.
 
 ## Lovelace card
 
-Add the resource once: Settings → Dashboards → ⋮ → Resources → `/carlinko/carlinko-card.js?v=0.0.33`, type **JavaScript module**. Then:
+Add the resource once: Settings → Dashboards → ⋮ → Resources → `/carlinko/carlinko-card.js?v=0.0.34`, type **JavaScript module**. Then:
 
 ```yaml
 type: custom:carlinko-card

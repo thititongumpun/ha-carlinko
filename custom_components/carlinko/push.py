@@ -11,7 +11,7 @@ from typing import Any
 
 import aiohttp
 
-from .api import push_blob
+from .api import no_ids, push_blob
 from .const import (
     USER_AGENT,
     WS_BACKOFF_MAX_S,
@@ -51,8 +51,10 @@ class PushSocket:
         device_sn: str,
         on_blob: Callable[[str], None],
         connect: Callable[[str], Awaitable[Any]] | None = None,
+        label: str = "car",
     ) -> None:
         self._api, self._vid, self._sn, self._on_blob = api, vehicle_id, device_sn, on_blob
+        self._label = label  # names the car in logs, which must not carry its SN
         self._connect = connect or self._default_connect
 
     async def _default_connect(self, url: str):
@@ -68,7 +70,7 @@ class PushSocket:
             try:
                 await self._session()
             except Exception as err:  # noqa: BLE001 - polling must never be affected
-                _LOGGER.debug("push socket %s: %r", self._sn, err)
+                _LOGGER.debug("push socket %s: %s", self._label, no_ids(repr(err)))
             if time.monotonic() - started >= WS_STABLE_S:
                 delay = WS_BACKOFF_MIN_S
             await asyncio.sleep(delay)
@@ -81,7 +83,7 @@ class PushSocket:
         sock = await self._connect(await self._api.ws_url(self._sn))
         try:
             await sock.send_json({"action": 1, "data": {"token": token, "vehicleId": self._vid}})
-            _LOGGER.debug("push socket %s: login sent (token redacted)", self._sn)
+            _LOGGER.debug("push socket %s: login sent (token redacted)", self._label)
             if not await self._login(sock):
                 return
             await self._listen(sock)

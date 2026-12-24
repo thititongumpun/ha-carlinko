@@ -144,3 +144,23 @@ def test_non_text_frame_ends_session(monkeypatch):
     sock = _Sock(frames)
     _, got = _run(sock, _api(), monkeypatch, WS_SILENCE_S=10)
     assert got == [LIVE] and sock.closed
+
+
+def test_push_logs_carry_no_sn_vehicle_id_or_token(monkeypatch, caplog):
+    async def connect(url):
+        if not sock.sent:
+            return sock
+        raise OSError("handshake failed, url=URL('ws://h:4002/SN987?token=SECRET')")
+
+    async def stop(delay):
+        if len(delays) == 1:
+            raise asyncio.CancelledError
+        delays.append(delay)
+
+    sock, delays = _Sock([_Msg("", aiohttp.WSMsgType.CLOSED)]), []
+    ps = push.PushSocket(_api("SECRET"), "V987", "SN987", print, connect=connect, label="car 1")
+    monkeypatch.setattr(push.asyncio, "sleep", stop)
+    with caplog.at_level("DEBUG", logger="carlinko"), pytest.raises(asyncio.CancelledError):
+        asyncio.run(ps.run())
+    assert "push socket car 1: login sent" in caplog.text and "ws://h:4002" in caplog.text
+    assert "987" not in caplog.text and "SECRET" not in caplog.text

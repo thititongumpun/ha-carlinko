@@ -44,10 +44,15 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
         )
         self.api = api
         self._tick = 0
+        self._labels: dict[str, str] = {}
         self.push_enabled = False
         self._fix_at: dict[str, float] = {}  # monotonic time of each car's last accepted fix
         self._rejects: dict[str, int] = {}  # wake-up frames rejected in a row, per car
         self._state_at: dict[str, float] = {}  # monotonic time of each car's last accepted frame
+
+    def _label(self, vid: str) -> str:
+        """"car 1", "car 2": tells cars apart in logs without their vehicle id."""
+        return self._labels.setdefault(vid, f"car {len(self._labels) + 1}")
 
     async def _reverse_geocode(self, loc: dict, prev: dict) -> str | None:
         """CarLinko returns no address in some regions (TH); fall back to Nominatim.
@@ -84,7 +89,7 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
             return state
         if count:  # only the 60 s poll advances the escape; a push burst must not pass it in seconds
             self._rejects[vid] = self._rejects.get(vid, 0) + 1
-        _LOGGER.debug("rejected wake-up frame for %s (%d in a row): %s", vid, self._rejects.get(vid, 0), state.get("raw"))
+        _LOGGER.debug("rejected wake-up frame for %s (%d in a row): %s", self._label(vid), self._rejects.get(vid, 0), state.get("raw"))
         return dict(prev)
 
     async def _async_update_data(self) -> dict[str, dict]:
@@ -105,7 +110,7 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
                 try:
                     state["online"] = await self.api.is_online(vid_raw)
                 except CarlinkoError as err:
-                    _LOGGER.debug("isOnline failed for %s: %s", vid, err)
+                    _LOGGER.debug("isOnline failed for %s: %s", self._label(vid), err)
                     state["online"] = None
 
                 # only cars whose app has the slider; one GET per locate tick (and first refresh), else carry the last value
@@ -116,14 +121,14 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
                     try:
                         state["target_soc"] = await self.api.get_target_soc(vid_raw)
                     except CarlinkoError as err:
-                        _LOGGER.debug("targetSoc failed for %s: %s", vid, err)
+                        _LOGGER.debug("targetSoc failed for %s: %s", self._label(vid), err)
 
                 notices = (self.data or {}).get(vid, {}).get("notices", [])
                 if locate_now or self.data is None:
                     try:
                         notices = await self.api.get_notices(vid_raw)
                     except CarlinkoError as err:
-                        _LOGGER.debug("notices failed for %s: %s", vid, err)
+                        _LOGGER.debug("notices failed for %s: %s", self._label(vid), err)
                 state["last_charge"] = last_charge(notices)
 
                 location = (self.data or {}).get(vid, {}).get("location")
@@ -133,13 +138,13 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
                         try:
                             location = await self.api.locate(sn)
                         except CarlinkoError as err:
-                            _LOGGER.debug("locate failed for %s: %s", vid, err)
+                            _LOGGER.debug("locate failed for %s: %s", self._label(vid), err)
                         else:
                             prev = (self.data or {}).get(vid, {}).get("location")
                             now = time.monotonic()
                             fixed = fix_location(prev, location, now - self._fix_at.get(vid, now))
                             if fixed is None:
-                                _LOGGER.debug("dropped shifted location for %s: %s", vid, location)
+                                _LOGGER.debug("dropped shifted location for %s: %s", self._label(vid), location)
                                 location = prev
                             else:
                                 location = fixed
@@ -171,7 +176,7 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
         try:
             state = merge_push(cur, blob, caps(entry["vehicle"])["tpms_scale"])
         except CarlinkoError as err:
-            _LOGGER.debug("bad push for %s: %s", vid, err)
+            _LOGGER.debug("bad push for %s: %s", self._label(vid), err)
             return
         # shortcut: a push landing mid-poll is overwritten by that poll's older frame; fix if users see flicker
         state = self._accept(vid, cur, state, count=False)
@@ -189,8 +194,8 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
             if sn:
                 self.config_entry.async_create_background_task(
                     self.hass,
-                    PushSocket(self.api, vid, sn, partial(self._on_push, vid)).run(),
-                    f"carlinko push {vid}",
+                    PushSocket(self.api, vid, sn, partial(self._on_push, vid), label=self._label(vid)).run(),
+                    f"carlinko push {self._label(vid)}",
                 )
 
     # ponytail: fixed 60 s poll / locate every 15th tick; make it an option if users hit rate limits
@@ -199,7 +204,7 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
         row = self.data[vehicle_id]["vehicle"]
         sn = self._device_sn(row)
         if not sn:
-            raise HomeAssistantError(f"vehicle {vehicle_id} has no deviceId/deviceSn")
+            raise HomeAssistantError("vehicle has no deviceId/deviceSn")
         try:
             await self.api.remote_control(vehicle_id, sn, opcode, row.get("vin"))
         except CarlinkoError as err:

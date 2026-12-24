@@ -598,6 +598,12 @@ def merge_push(prev: dict | None, blob: str, tpms_scale: float) -> dict:
     return state
 
 
+def no_ids(text: object) -> str:
+    """Text safe to log: URLs lose path and query, and a request path loses its trailing id."""
+    text = re.sub(r"((?:http|ws)s?://[^/?#\s'\"]+)[^\s'\")]*", r"\1", str(text))
+    return re.sub(r"^(/\S*/)[^/\s]*\d[^/\s]*$", r"\1…", text)
+
+
 class CarlinkoApi:
     """Minimal async client for the endpoints this integration needs."""
 
@@ -682,10 +688,10 @@ class CarlinkoApi:
             ) as resp:
                 payload = await self._envelope(resp)
         except (aiohttp.ClientError, TimeoutError, OSError) as err:
-            raise CarlinkoError(f"request to {path} failed: {err}") from err
+            raise CarlinkoError(f"request to {no_ids(path)} failed: {no_ids(err)}") from err
 
         code = str(payload.get("code"))
-        _LOGGER.debug("%s %s -> %s %s", method, path, code, payload.get("msg") or "")
+        _LOGGER.debug("%s %s -> %s %s", method, no_ids(path), code, payload.get("msg") or "")
         if code != CODE_OK:
             err = CarlinkoError(str(payload.get("msg") or code), code)
             if auth and retry and code in STALE_TOKEN_CODES:

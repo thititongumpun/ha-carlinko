@@ -649,3 +649,39 @@ def test_ws_url_logs_endpoint_without_path(caplog):
         assert asyncio.run(_Disc([]).ws_url("SN1")) == "wss://h.example:4002/x?token=SECRET"
     assert "push endpoint wss://h.example:4002 (fallback=False)" in caplog.text
     assert "SECRET" not in caplog.text
+
+
+@pytest.mark.parametrize("path", [
+    "/user/vehicle/state/987654", "/user/vehicle/isOnline/987654", "/netty/getConnect/2/SN987654",
+    "/user/device/manage/terminalNoticeConfig/987654",
+])
+def test_request_logs_and_errors_carry_no_ids(path, caplog):
+    class _Resp:
+        status = 200
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def json(self, content_type=None):
+            return {"code": "0000", "data": None}
+
+    class _Session:
+        fail = False
+
+        def request(self, method, url, **kw):
+            if self.fail:
+                raise TimeoutError(f"Connection timeout to host {url}?vehicleId=987654")
+            return _Resp()
+
+    api = CarlinkoApi(_Session(), "a", "p")
+    api._synced = True
+    with caplog.at_level(logging.DEBUG, logger="carlinko"):
+        asyncio.run(api._request("GET", path, sign_params={}))
+    assert path.rsplit("/", 1)[0] in caplog.text and "987654" not in caplog.text
+    api._session.fail = True
+    with pytest.raises(CarlinkoError, match="timeout to host https://") as err:
+        asyncio.run(api._request("GET", path, sign_params={}))
+    assert "987654" not in str(err.value)
