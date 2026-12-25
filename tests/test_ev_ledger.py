@@ -12,6 +12,12 @@ PACKAGE = Path(__file__).resolve().parents[1] / "docs" / "ev-ledger.yaml"
 TOLLS = "sensor.easy_pass_1kk_1111_easy_pass_monthly_spend"
 
 
+@pytest.fixture
+def expected_lingering_timers():
+    """The month-end automation and monthly meters stay scheduled when the test ends."""
+    return True
+
+
 async def test_ledger_splits_home_and_public_and_adds_tolls(hass):
     def energy(kwh):
         hass.states.async_set(
