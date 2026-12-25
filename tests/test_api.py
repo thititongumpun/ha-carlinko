@@ -15,6 +15,7 @@ import pytest
 from carlinko.api import (
     CarlinkoApi,
     CarlinkoError,
+    ChargeMeter,
     ac_temp_opcode,
     caps,
     charge_notice,
@@ -685,3 +686,46 @@ def test_request_logs_and_errors_carry_no_ids(path, caplog):
     with pytest.raises(CarlinkoError, match="timeout to host https://") as err:
         asyncio.run(api._request("GET", path, sign_params={}))
     assert "987654" not in str(err.value)
+
+
+def _frame(raw, kw=6.0, state=1):
+    return {"raw": raw, "charge_power_kw": kw, "charge_state": state}
+
+
+def test_charge_meter_adds_up_a_session():
+    m = ChargeMeter()
+    for minute in range(61):  # 6 kW for one hour
+        m.update(_frame(minute), minute * 60)
+    assert m.kwh == pytest.approx(6.0)
+    m.update(_frame("done", 0.0, 2), 61 * 60)
+    m.update(_frame("driving", 30.0, 2), 62 * 60)  # regen bytes after "complete"
+    m.update(_frame("driving2", 30.0, 0), 63 * 60)
+    assert m.kwh == pytest.approx(6.05)  # half of the last minute, nothing after it
+
+
+def test_charge_meter_ignores_a_repeated_frame():
+    """The car went offline mid-charge: hours of the same frame add nothing."""
+    m = ChargeMeter()
+    m.update(_frame("a"), 0)
+    for t in range(60, 4 * 3600, 60):
+        m.update(_frame("a"), t)
+    assert m.kwh == 0
+    m.update(_frame("b"), 4 * 3600)  # back online, still a 4 h hole
+    assert m.kwh == 0
+    m.update(_frame("c"), 4 * 3600 + 60)
+    assert m.kwh == pytest.approx(0.1)
+
+
+def test_charge_meter_counts_steady_power_behind_a_short_repeat():
+    m = ChargeMeter()
+    m.update(_frame("a"), 0)
+    m.update(_frame("a"), 60)
+    m.update(_frame("b"), 120)
+    assert m.kwh == pytest.approx(0.2)
+
+
+def test_charge_meter_without_a_power_reading():
+    m = ChargeMeter()
+    m.update(_frame("a", None), 0)
+    m.update(_frame("b", None, None), 60)
+    assert m.kwh == 0
