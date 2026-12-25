@@ -1,0 +1,113 @@
+# สมุดบัญชีรถ EV — ค่าไฟ ค่าทางด่วน กม. และบาทต่อ กม. ของเดือนนี้ / monthly cost of the car.
+#
+# 1. Replace every `CAR` with your car's entity prefix (e.g. 6khkh5101) and `PLATE` with the plate in your
+#    Easy Pass entities (https://github.com/thititongumpun/ha-easypass-th). No Easy Pass: see "tolls" below.
+# 2. Save as /config/packages/ev_ledger.yaml, with this in configuration.yaml:
+#      homeassistant:
+#        packages: !include_dir_named packages
+# 3. Restart, then set the two prices (THB per kWh) on any dashboard.
+#
+# Counting starts when you install it; nothing is filled in for earlier days. A price change applies to the whole
+# current month. The car's position is refreshed about every 15 minutes, so a charge started right after you
+# arrive can count as public until then.
+
+input_number:
+  ev_ledger_price_home:
+    name: ค่าไฟบ้าน
+    icon: mdi:home-lightning-bolt
+    min: 0
+    max: 30
+    step: 0.01
+    mode: box
+    unit_of_measurement: THB/kWh
+  ev_ledger_price_public:
+    name: ค่าไฟนอกบ้าน
+    icon: mdi:ev-station
+    min: 0
+    max: 30
+    step: 0.01
+    mode: box
+    unit_of_measurement: THB/kWh
+
+utility_meter:
+  ev_ledger_energy:
+    source: sensor.CAR_charging_energy
+    cycle: monthly
+    periodically_resetting: false
+    tariffs: [home, public]
+  ev_ledger_distance:
+    source: sensor.CAR_odometer
+    cycle: monthly
+    periodically_resetting: false
+
+template:
+  - sensor:
+      - name: EV ledger charging
+        unique_id: ev_ledger_charging
+        icon: mdi:lightning-bolt
+        device_class: monetary
+        unit_of_measurement: THB
+        state: >-
+          {{ (states('sensor.ev_ledger_energy_home') | float(0) * states('input_number.ev_ledger_price_home') | float(0)
+            + states('sensor.ev_ledger_energy_public') | float(0) * states('input_number.ev_ledger_price_public') | float(0))
+            | round(2) }}
+      - name: EV ledger tolls
+        unique_id: ev_ledger_tolls
+        icon: mdi:boom-gate
+        device_class: monetary
+        unit_of_measurement: THB
+        # No Easy Pass: delete the `availability` line and write `state: 0`.
+        availability: "{{ has_value('sensor.easy_pass_PLATE_easy_pass_monthly_spend') }}"
+        state: "{{ states('sensor.easy_pass_PLATE_easy_pass_monthly_spend') | float(0) }}"
+      - name: EV ledger total
+        unique_id: ev_ledger_total
+        icon: mdi:cash-multiple
+        device_class: monetary
+        unit_of_measurement: THB
+        availability: "{{ has_value('sensor.ev_ledger_charging') and has_value('sensor.ev_ledger_tolls') }}"
+        state: "{{ (states('sensor.ev_ledger_charging') | float(0) + states('sensor.ev_ledger_tolls') | float(0)) | round(2) }}"
+      - name: EV ledger cost per km
+        unique_id: ev_ledger_cost_per_km
+        icon: mdi:map-marker-distance
+        unit_of_measurement: THB/km
+        availability: "{{ has_value('sensor.ev_ledger_total') and states('sensor.ev_ledger_distance') | float(0) > 0 }}"
+        state: "{{ (states('sensor.ev_ledger_total') | float(0) / states('sensor.ev_ledger_distance') | float(1)) | round(2) }}"
+
+automation:
+  - id: ev_ledger_tariff
+    alias: "สมุดบัญชีรถ: แยกไฟบ้านกับไฟนอกบ้าน"
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id:
+          - binary_sensor.CAR_charging
+          - device_tracker.CAR_location
+    conditions:
+      - condition: state
+        entity_id: binary_sensor.CAR_charging
+        state: "on"
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: select.ev_ledger_energy
+        data:
+          option: "{{ 'home' if is_state('device_tracker.CAR_location', 'home') else 'public' }}"
+
+  - id: ev_ledger_monthly_summary
+    alias: "สมุดบัญชีรถ: สรุปสิ้นเดือน"
+    triggers:
+      - trigger: time
+        at: "23:55:00"
+    conditions:
+      - condition: template
+        value_template: "{{ (now() + timedelta(days=1)).day == 1 }}"
+    actions:
+      # Use notify.mobile_app_YOUR_PHONE here to get it on your phone.
+      - action: persistent_notification.create
+        data:
+          title: "สมุดบัญชีรถ {{ now().strftime('%m/%Y') }}"
+          message: >-
+            รวม {{ states('sensor.ev_ledger_total') }} บาท
+            (ชาร์จ {{ states('sensor.ev_ledger_charging') }} + ทางด่วน {{ states('sensor.ev_ledger_tolls') }})
+            วิ่ง {{ states('sensor.ev_ledger_distance') }} กม.
+            ตกกม.ละ {{ states('sensor.ev_ledger_cost_per_km') }} บาท
