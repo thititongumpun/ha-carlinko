@@ -199,6 +199,12 @@ It is an estimate, not a meter reading:
 - It only counts while Home Assistant is running and the car is online. A gap longer than 10 minutes is
   left out, so the total can read low but never invents energy.
 
+### Monthly cost of the car
+
+[docs/ev-ledger.yaml](docs/ev-ledger.yaml) is a ready-made package that turns this into a monthly ledger: charging cost
+with separate home and public prices, tolls from [Thailand Easy Pass](https://github.com/thititongumpun/ha-easypass-th),
+distance, THB per km, and a summary on the last evening of the month. Setup steps are at the top of the file.
+
 ## Service reminder
 
 Dealers rarely log visits into CarLinko, so the integration tracks them itself. On the car's device page

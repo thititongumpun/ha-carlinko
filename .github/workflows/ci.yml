@@ -2,10 +2,10 @@ name: CI
 
 on:
   pull_request:
-    paths-ignore: ["site/**", "docs/**", "**.md"]
+    paths-ignore: ["site/**", "docs/**.md", "docs/screenshots/**", "**.md"]
   push:
     branches: [main]
-    paths-ignore: ["site/**", "docs/**", "**.md"]
+    paths-ignore: ["site/**", "docs/**.md", "docs/screenshots/**", "**.md"]
   workflow_dispatch:
 
 permissions:
