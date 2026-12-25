@@ -51,6 +51,9 @@
       "odometer": {
         "name": "Odometer"
       },
+      "charge_energy": {
+        "name": "Charging energy"
+      },
       "charge_power": {
         "name": "Charging power"
       },

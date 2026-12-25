@@ -5,9 +5,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
+from time import monotonic
 from typing import Any
 
 from homeassistant.components.sensor import (
+    RestoreSensor,
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
@@ -26,11 +28,11 @@ from homeassistant.const import (
     UnitOfSpeed,
     UnitOfTime,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import CarlinkoConfigEntry
-from .api import caps, charge_target
+from .api import ChargeMeter, caps, charge_target
 from .const import CONF_REALTIME
 from .entity import CarlinkoEntity
 
@@ -348,6 +350,7 @@ async def async_setup_entry(
         and (not description.cap or caps(data["vehicle"]).get(description.cap))
         and (not description.realtime or coordinator.config_entry.options.get(CONF_REALTIME))
     )
+    async_add_entities(CarlinkoChargeEnergy(coordinator, vid) for vid in coordinator.data)
 
 
 def is_phev(data: dict) -> bool:
@@ -389,3 +392,36 @@ class CarlinkoSensor(CarlinkoEntity, SensorEntity):
             return None
         km, days = self._service_left
         return {"km": km, "days": days}
+
+
+class CarlinkoChargeEnergy(CarlinkoEntity, RestoreSensor):
+    """Lifetime charging energy for the Energy dashboard; keeps its total across restarts."""
+
+    _attr_translation_key = "charge_energy"
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    _attr_suggested_display_precision = 2
+
+    def __init__(self, coordinator, vehicle_id: str) -> None:
+        super().__init__(coordinator, vehicle_id)
+        self._attr_unique_id = f"{self.vin}_charge_energy"
+        self._meter = ChargeMeter()
+
+    async def async_added_to_hass(self) -> None:
+        """Continue from the saved total."""
+        await super().async_added_to_hass()
+        if (last := await self.async_get_last_sensor_data()) and last.native_value is not None:
+            self._meter.kwh = float(last.native_value)
+        self._meter.update(self.state_data, monotonic())
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        # also called when a poll fails, with the old data: the same frame counts nothing
+        self._meter.update(self.state_data, monotonic())
+        super()._handle_coordinator_update()
+
+    @property
+    def native_value(self) -> float:
+        """Return the total."""
+        return round(self._meter.kwh, 3)

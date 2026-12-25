@@ -154,7 +154,7 @@ Options, a sections-view example and a full Thai dashboard (Mushroom + ApexChart
 
 | Platform | Entities |
 |---|---|
-| Sensor | battery, range, odometer, speed, 12 V battery voltage, energy consumption (negative while regenerating), rated range (WLTC), charging power, charging time remaining, charging status, charging mode, charge target (estimated), last charge (end %, with start % and times as attributes), A/C target temperature, distance until service, days until service, next service, tyre pressure ×4, tyre temperature ×4, tyre status ×4 (indirect TPMS only); plug-in hybrids also get fuel %, fuel range, total range (EV + fuel), fuel consumption and engine RPM |
+| Sensor | battery, range, odometer, speed, 12 V battery voltage, energy consumption (negative while regenerating), rated range (WLTC), charging power, charging energy (kWh total), charging time remaining, charging status, charging mode, charge target (estimated), last charge (end %, with start % and times as attributes), A/C target temperature, distance until service, days until service, next service, tyre pressure ×4, tyre temperature ×4, tyre status ×4 (indirect TPMS only); plug-in hybrids also get fuel %, fuel range, total range (EV + fuel), fuel consumption and engine RPM |
 | Binary sensor | charging, cable connected, door open (any), driver / passenger / rear-left / rear-right door, tailgate open, windows open, air conditioning, A/C compressor, high-voltage system (car on), online |
 | Lock | door lock |
 | Switch | air conditioning, defog, rear window defog, windshield heating, steering-wheel heating, air purifier, sunshade (on = open), engine (plug-in hybrids) |
@@ -186,6 +186,18 @@ deliberately not clamped to 100 %: a target that settles above or below your rea
 limit is the signal to adjust the capacity. Above roughly 90 % the car tapers and
 pads its estimate, so a true 100 % shows as 95-105 %. The sensor is unavailable
 whenever the car is not charging.
+
+## Charging energy
+
+**Charging energy** adds up the charging power the car reports, at home and at public chargers, and keeps
+its total across restarts. To see charging per day, month or year, add it under **Settings → Dashboards →
+Energy → Individual devices**.
+
+It is an estimate, not a meter reading:
+
+- It counts what the car reports, sampled about once a minute. Your wall meter or charger bill can differ.
+- It only counts while Home Assistant is running and the car is online. A gap longer than 10 minutes is
+  left out, so the total can read low but never invents energy.
 
 ## Service reminder
 

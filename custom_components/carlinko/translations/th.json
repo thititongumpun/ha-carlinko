@@ -51,6 +51,9 @@
       "odometer": {
         "name": "เลขไมล์"
       },
+      "charge_energy": {
+        "name": "พลังงานที่ชาร์จ"
+      },
       "charge_power": {
         "name": "กำลังไฟชาร์จ"
       },

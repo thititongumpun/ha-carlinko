@@ -423,6 +423,32 @@ def charge_target(state: dict[str, Any], battery_kwh: float) -> float | None:
     return round(pct + kw * mins / 60 / battery_kwh * 100, 1)
 
 
+METER_MAX_GAP_S = 600  # about ten missed polls; a longer hole is left out, not guessed
+
+
+class ChargeMeter:
+    """kWh put into the car: charging power integrated over the frames it sends.
+
+    Time runs between frames that differ. A sleeping T-Box makes the cloud repeat its last
+    frame, possibly for hours and possibly one that says "charging"; a repeat adds nothing.
+    """
+
+    def __init__(self) -> None:
+        self.kwh = 0.0
+        self._last: tuple[Any, float, float] | None = None  # raw frame, time, kW
+
+    def update(self, state: dict[str, Any], now: float) -> None:
+        """Count one decoded frame; now is monotonic seconds."""
+        raw = state.get("raw")
+        if self._last and raw == self._last[0]:
+            return
+        # only state 1: after "complete" or "stopped" the same bytes can carry regen power
+        kw = (state["charge_power_kw"] or 0.0) if state["charge_state"] == 1 else 0.0
+        if self._last and 0 < (dt := now - self._last[1]) <= METER_MAX_GAP_S:
+            self.kwh += (self._last[2] + kw) / 2 * dt / 3600
+        self._last = (raw, now, kw)
+
+
 _CONTROL_KEY_PREFIX = bytes.fromhex("A0F47CB6677BE6A3")
 
 # Car-side refusal codes (RESULT byte) for every 74xx command, from jebentancour const.py;
