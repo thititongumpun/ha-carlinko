@@ -135,7 +135,7 @@ toggle. Saving reloads the integration.
 
 ## Lovelace card
 
-Add the resource once: Settings → Dashboards → ⋮ → Resources → `/carlinko/carlinko-card.js?v=0.0.35`, type **JavaScript module**. Then:
+Add the resource once: Settings → Dashboards → ⋮ → Resources → `/carlinko/carlinko-card.js?v=0.0.36`, type **JavaScript module**. Then:
 
 ```yaml
 type: custom:carlinko-card
@@ -285,6 +285,10 @@ The car can reject a command (reply ending in `44`) even when status updates wor
 
 If the app also refuses the command, check the account’s permissions with the car owner. If the app works but Home Assistant still fails, [collect a debug log](#troubleshooting) and check it for personal data before sharing.
 
+### What should I save if the error keeps coming back?
+
+From v0.0.36, Home Assistant shows one notification per affected car when a permission refusal remains unresolved. A confirmed successful command clears it. **Before disabling or reloading CarLinko**, go to **Settings → Devices & services → CarLinko → ⋮ → Download diagnostics**. The integration counts automatic recoveries and unresolved refusals by reason, using anonymous car labels. These reset on reload. Review the file before sharing it.
+
 ### Can I prevent this error from coming back?
 
 There’s no confirmed permanent fix for `44`. An old session can trigger it. Home Assistant tries a fresh login and retries the command once, subject to login limits. It skips this retry if it logged in less than an hour ago. A fresh login cannot grant permission to control the car.
@@ -323,6 +327,10 @@ No. Realtime adds push updates alongside regular polling. It’s off by default 
 4. กด **Enable** ที่รายการ CarLinko เดิม รอให้สถานะรถอัปเดต แล้วลองสั่งงานเดิมอีกครั้งจาก Home Assistant
 
 ถ้าแอปก็สั่งไม่ได้ ให้เจ้าของรถตรวจสิทธิ์ของบัญชีที่ใช้ ถ้าแอปสั่งได้แต่ Home Assistant ยังสั่งไม่ได้ ให้[เก็บบันทึกการทำงาน](https://thititongumpun.github.io/ha-carlinko/th/#help)และตรวจข้อมูลส่วนตัวก่อนส่งให้ผู้ดูแล
+
+### ถ้าเจอรหัส 44 ซ้ำ ควรเก็บข้อมูลอะไรไว้?
+
+ตั้งแต่ v0.0.36 เมื่อยังแก้ปัญหาสิทธิ์ไม่ได้ Home Assistant จะแจ้งเตือนแยกตามรถ และลบแจ้งเตือนเมื่อรถยืนยันว่าคำสั่งสำเร็จ **ก่อนปิดหรือโหลด CarLinko ใหม่** ให้ไปที่ **Settings → Devices & services → CarLinko → ⋮ → Download diagnostics** เพื่อเก็บจำนวนครั้งที่ระบบกู้คืนได้เองและจำนวนครั้งที่ยังสั่งงานไม่ได้แยกตามสาเหตุ ตัวนับไม่ระบุตัวรถและจะเริ่มใหม่เมื่อโหลด integration อีกครั้ง ตรวจไฟล์ก่อนแชร์เสมอ
 
 ### มีวิธีแก้ไม่ให้เกิดซ้ำอีกไหม?
 

@@ -19,6 +19,7 @@ from .api import (
     CarlinkoApi,
     CarlinkoAuthError,
     CarlinkoError,
+    CarlinkoPermissionError,
     caps,
     fix_location,
     frame_ok,
@@ -26,6 +27,7 @@ from .api import (
     merge_push,
 )
 from .const import CONF_TOKEN, DOMAIN, LOCATE_EVERY, SCAN_INTERVAL
+from .permission import PermissionAlerts
 from .push import PushSocket
 
 _LOGGER = logging.getLogger(__name__)
@@ -43,6 +45,8 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
             update_interval=timedelta(seconds=SCAN_INTERVAL),
         )
         self.api = api
+        self.permissions = PermissionAlerts(hass)
+        entry.async_on_unload(self.permissions.unload)
         self._tick = 0
         self._labels: dict[str, str] = {}
         self.push_enabled = False
@@ -206,9 +210,13 @@ class CarlinkoCoordinator(DataUpdateCoordinator[dict[str, dict]]):
         if not sn:
             raise HomeAssistantError("vehicle has no deviceId/deviceSn")
         try:
-            await self.api.remote_control(vehicle_id, sn, opcode, row.get("vin"))
+            result = await self.api.remote_control(vehicle_id, sn, opcode, row.get("vin"))
+        except CarlinkoPermissionError as err:
+            self.permissions.denied(self._label(vehicle_id), err.outcome)
+            raise HomeAssistantError(str(err)) from err
         except CarlinkoError as err:
             raise HomeAssistantError(str(err)) from err
+        self.permissions.record_result(self._label(vehicle_id), result)
         await asyncio.sleep(5)
         await self.async_request_refresh()
 

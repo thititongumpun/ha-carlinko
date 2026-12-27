@@ -195,6 +195,10 @@ export default {
         followUp: 'If the app also refuses the command, check the account’s permissions with the car owner. If the app works but Home Assistant still fails, <a href="#help">collect a debug log</a> and check it for personal data before sharing.',
       },
       {
+        question: 'What should I save if the error keeps coming back?',
+        answer: 'From v0.0.36, Home Assistant shows one notification per affected car when a permission refusal remains unresolved. A confirmed successful command clears it. <strong>Before disabling or reloading CarLinko</strong>, go to <strong>Settings → Devices &amp; services → CarLinko → ⋮ → Download diagnostics</strong>. The integration counts automatic recoveries and unresolved refusals by reason, using anonymous car labels. These reset on reload. Review the file before sharing it.',
+      },
+      {
         question: 'Can I prevent this error from coming back?',
         answer: 'There’s no confirmed permanent fix for <code>44</code>. An old session can trigger it. Home Assistant tries a fresh login and retries the command once, subject to login limits. It skips this retry if it logged in less than an hour ago. A fresh login cannot grant permission to control the car.',
       },

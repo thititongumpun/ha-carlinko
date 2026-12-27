@@ -15,7 +15,9 @@ import pytest
 from carlinko.api import (
     CarlinkoApi,
     CarlinkoError,
+    CarlinkoPermissionError,
     ChargeMeter,
+    ControlResult,
     ac_temp_opcode,
     caps,
     charge_notice,
@@ -297,20 +299,29 @@ class _FakeApi(CarlinkoApi):
         return "t"
 
 
+@pytest.mark.parametrize("reply", ["", "unknown", "SN__74010100", "SN__740100"])
+def test_no_positive_acknowledgement_does_not_clear_a_permission_alert(reply):
+    api = _FakeApi([reply])
+    assert asyncio.run(api.remote_control("1", "SN", "740100")) == ControlResult.UNCONFIRMED
+    assert api.logins == 0
+
+
 def test_0x44_on_old_token_logs_in_once_and_resends():
     api = _FakeApi(["SN__74010044", "SN__74010000"])
-    asyncio.run(api.remote_control("1", "SN", "740100"))
+    assert asyncio.run(api.remote_control("1", "SN", "740100")) == ControlResult.RECOVERED
     assert api.logins == 1 and api.sent == ["77", "740100", "740100"]
 
     api = _FakeApi(["SN__74010044", "SN__74010044"])
-    with pytest.raises(CarlinkoError, match="fresh login did not help"):
+    with pytest.raises(CarlinkoPermissionError, match="fresh login did not help") as exc:
         asyncio.run(api.remote_control("1", "SN", "740100"))
+    assert exc.value.outcome == "retry_denied"
     assert api.logins == 1  # no second retry
 
     api = _FakeApi(["SN__74010044"])
     api._token_at = __import__("time").monotonic()  # just logged in: allow-list, no retry
-    with pytest.raises(CarlinkoError, match="session is fresh"):
+    with pytest.raises(CarlinkoPermissionError, match="session is fresh") as exc:
         asyncio.run(api.remote_control("1", "SN", "740100"))
+    assert exc.value.outcome == "fresh_session"
     assert api.logins == 0
 
     class _LoginFails(_FakeApi):
@@ -320,6 +331,7 @@ def test_0x44_on_old_token_logs_in_once_and_resends():
     api = _LoginFails(["SN__74010044"])  # a failed re-login keeps the car's 0x44 reason
     with pytest.raises(CarlinkoError, match="not authorised") as e:
         asyncio.run(api.remote_control("1", "SN", "740100"))
+    assert isinstance(e.value, CarlinkoPermissionError) and e.value.outcome == "login_failed"
     assert "login limit" not in str(e.value)
 
     api = _FakeApi(["SN__740100EE"])  # other refusals never trigger a login
@@ -467,8 +479,9 @@ def test_login_cap_counts_automatic_attempts_only():
     now = __import__("time").monotonic()
     api = _FakeApi(["SN__74010044"])
     api._logins_at = [now] * 6                        # cap spent: 0x44 on an old token does not log in
-    with pytest.raises(CarlinkoError, match="not authorised.*login limit"):
+    with pytest.raises(CarlinkoPermissionError, match="not authorised.*login limit") as exc:
         asyncio.run(api.remote_control("1", "SN", "740100"))
+    assert exc.value.outcome == "login_limited"
     assert api.logins == 0
 
     api = _FakeApi(["SN__74010044", "SN__74010000"])

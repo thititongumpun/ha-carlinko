@@ -17,6 +17,7 @@ import os
 import re
 import time
 from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -47,6 +48,31 @@ class CarlinkoError(Exception):
         super().__init__(msg)
         self.msg = msg
         self.code = code
+
+
+NO_PERMISSION = "no operation permission (0x44): the car has not authorised this command"
+
+
+class ControlResult(StrEnum):
+    """Only a matching 00 reply confirms that a control succeeded."""
+
+    UNCONFIRMED = "unconfirmed"
+    CONFIRMED = "confirmed"
+    RECOVERED = "recovered_after_login"
+
+
+class CarlinkoPermissionError(CarlinkoError):
+    """A vehicle 0x44 that automatic login could not resolve."""
+
+    def __init__(self, opcode: str, outcome: str) -> None:
+        detail = {
+            "fresh_session": "the session is fresh",
+            "retry_denied": "a fresh login did not help",
+            "login_limited": "automatic login limit reached, try again later",
+            "login_failed": "automatic login failed",
+        }[outcome]
+        super().__init__(f"{opcode}: {NO_PERMISSION} ({detail})")
+        self.outcome = outcome
 
 
 # CarLinko disabled one account for repeated logins in Nov 2026 (openlinko README)
@@ -524,8 +550,7 @@ def ac_temp_opcode(celsius: float, half: bool) -> str:
     return f"{OP_AC_TEMP}{0x80 + round(celsius * 2) if half else round(celsius):02X}"
 
 
-NO_PERMISSION = "no operation permission: this account is not authorised on the car's T-Box"
-FRESH_TOKEN_S = 3600  # a 0x44 on a session younger than this is the T-Box allow-list, not a stale token
+FRESH_TOKEN_S = 3600  # avoid repeated automatic logins on a recent session
 
 
 def control_verdict(opcode: str, reply: str) -> tuple[bool, str | None]:
@@ -921,12 +946,12 @@ class CarlinkoApi:
 
     async def remote_control(
         self, vehicle_id: str, device_sn: str, opcode: str, vin: str | None = None
-    ) -> None:
-        """Send one command and raise CarlinkoError unless the car reports it done."""
+    ) -> ControlResult:
+        """Report confirmed success separately from replies with no verdict."""
         if opcode == OP_INIT or not opcode.upper().startswith("74"):
             reply = await self._post_control(vehicle_id, device_sn, opcode)
             _LOGGER.debug("control %s -> %s", opcode, _reply_tail(reply))
-            return
+            return ControlResult.UNCONFIRMED
         # ponytail: init "77" mirrors the app; drop if live testing shows it is not required
         try:
             await self._post_control(vehicle_id, device_sn, OP_INIT)
@@ -944,32 +969,35 @@ class CarlinkoApi:
         else:
             _LOGGER.debug("no VIN (%s) or user id (%s), sending plain", bool(vin), bool(uid))
 
+        retried = False
         for mode, data in tries:
             reply = await self._post_control(vehicle_id, device_sn, data)
             ok, reason = control_verdict(opcode, reply)
             _LOGGER.debug("control %s (%s) -> %s", opcode, mode, _reply_tail(reply))
             if reason == NO_PERMISSION:
+                if retried:
+                    raise CarlinkoPermissionError(opcode, "retry_denied")
                 if self._token_at is not None and time.monotonic() - self._token_at < FRESH_TOKEN_S:
-                    reason += " (the session is fresh, so re-share the car with this account)"
-                else:
-                    # an old token keeps reading telemetry but the T-Box answers 0x44 until a new
-                    # login; 0x44 means nothing actuated, so one resend cannot double the command
-                    _LOGGER.debug("control %s: 0x44 on an old session, logging in once and resending", opcode)
-                    capped = CarlinkoError(f"{opcode}: {reason} (automatic login limit reached; try again later)")
-                    try:
-                        await self._relogin(capped)
-                    except CarlinkoError as err:
-                        if err is capped:  # _relogin raises the passed error only when the cap refused
-                            raise
-                        _LOGGER.debug("re-login after 0x44 failed: %s", err)
-                        raise CarlinkoError(f"{opcode}: {reason}") from err
-                    reply = await self._post_control(vehicle_id, device_sn, data)
-                    ok, reason = control_verdict(opcode, reply)
-                    _LOGGER.debug("control %s (%s, after login) -> %s", opcode, mode, _reply_tail(reply))
-                    if reason == NO_PERMISSION:
-                        reason += " (a fresh login did not help, so re-share the car with this account)"
+                    raise CarlinkoPermissionError(opcode, "fresh_session")
+                # 0x44 means nothing actuated. Retry once, only after refreshing the login.
+                _LOGGER.debug("0x44 on an old or restored session, trying one login")
+                capped = CarlinkoPermissionError(opcode, "login_limited")
+                try:
+                    await self._relogin(capped)
+                except CarlinkoError as err:
+                    if err is capped:
+                        raise
+                    raise CarlinkoPermissionError(opcode, "login_failed") from err
+                retried = True
+                reply = await self._post_control(vehicle_id, device_sn, data)
+                ok, reason = control_verdict(opcode, reply)
+                _LOGGER.debug("control %s (%s, after login) -> %s", opcode, mode, _reply_tail(reply))
+                if reason == NO_PERMISSION:
+                    raise CarlinkoPermissionError(opcode, "retry_denied")
             if ok:
-                return
+                if len(opcode) != 6 or not _reply_tail(reply).startswith(opcode.upper() + "00"):
+                    return ControlResult.UNCONFIRMED
+                return ControlResult.RECOVERED if retried else ControlResult.CONFIRMED
             if not _frame_rejected(opcode, reply):
                 break  # the car read the frame and refused: resending could double it
         raise CarlinkoError(f"{opcode}: {reason}")
