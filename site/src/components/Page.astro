@@ -172,8 +172,6 @@ const cp = { label: t.copy, done: t.copied };
 
         <h3 id="account">{t.configure.accountTitle}</h3>
         <p set:html={t.configure.accountIntro} />
-        <p><strong>{t.configure.accountStepsTitle}</strong></p>
-        <ol class="steps">{t.configure.accountSteps.map((step) => <li set:html={step} />)}</ol>
         <p class="muted" set:html={t.configure.accountOutro} />
 
         <h3>{t.configure.reconfTitle}</h3>
@@ -219,6 +217,20 @@ const cp = { label: t.copy, done: t.copied };
           </table>
         </div>
         <p class="muted" set:html={t.entities.tyres} />
+      </div>
+    </section>
+
+    <section id="faq" class="block wrap" aria-labelledby="faq-h">
+      <h2 id="faq-h">{t.faq.title}</h2>
+      <div class="body">
+        {t.faq.items.map(({ question, answer, steps, followUp }, index) => (
+          <details open={index === 0}>
+            <summary>{question}</summary>
+            <p set:html={answer} />
+            {steps && <ol class="steps">{steps.map((step) => <li set:html={step} />)}</ol>}
+            {followUp && <p set:html={followUp} />}
+          </details>
+        ))}
       </div>
     </section>
 

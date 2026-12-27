@@ -10,6 +10,8 @@ door lock, A/C and remote controls — if it is one of the cars managed by the *
 Sign in with your CarLinko account and the integration polls the same cloud API the phone app uses,
 exposing the car as normal Home Assistant entities plus a ready-made Lovelace card.
 
+[FAQ in English](#faq) · [คำถามที่พบบ่อยภาษาไทย](#คำถามที่พบบ่อย)
+
 > **Unofficial and unaffiliated.** This project is not made, endorsed or supported by CarLinko,
 > Chery, Omoda, Jaecoo or Lepas. It talks to a reverse-engineered private API; an app update can break it
 > at any time. Use at your own risk.
@@ -101,23 +103,17 @@ Each vehicle on the account becomes a device named after its licence plate.
 
 ### Owner account or shared account
 
-CarLinko allows **one session per account**, so if Home Assistant uses your own account, it and your
-phone app keep signing each other out. A shared account avoids that, with one catch since the
-November 2026 T-Box firmware update: **the car keeps its own list of accounts allowed to send
-commands**, and an older share may not be on it. Commands from such an account fail with
-*No operation permission* while all status still works.
+Keep the owner account on your phone and share the car with a separate account for Home Assistant.
+CarLinko allows **one session per account**. Separate accounts avoid competing logins.
+After the November 2026 T-Box update, an older share on an Omoda C5 EV still allowed status
+checks, but the car refused commands.
 
-To get a shared account onto the car's list (worked on an Omoda C5 EV):
-
-1. **Sign in to the CarLinko app once with the shared account**, open the car, wait a few minutes,
-   then try a control from Home Assistant.
-2. **Still refused?** In the owner's app, remove the shared account from the car and share the car
-   with it again while the car is awake and online. Accept the share in the shared account's app,
-   wait a few minutes, and try again.
-
-We don't yet know which of these is the real trigger; on our car it worked after doing both. If it
-still says *No operation permission*, use the owner account in Home Assistant and accept the
-sign-outs.
+If you see *No operation permission*, [try the phone app test](#faq) first. If the shared account
+also fails in the app, check its permissions. If needed, disable the integration again and have
+the owner remove and renew the share while the car is awake and online. Accept the invitation
+with the shared account, wait a few minutes, then sign out of that account on the phone before
+enabling the integration again.
+If only the owner account can send commands, you can switch to it, but the phone may be signed out.
 
 To switch an existing setup: **Settings → Devices & services → CarLinko → ⋮ → Reconfigure** (v0.0.18+)
 and sign in with the other account. Entities, history and dashboards are kept.
@@ -274,7 +270,87 @@ Resolution is one raw count, i.e. about 0.2 psi on the C5 and 0.26 psi on the Ti
 - **Only the Omoda C5 EV (Thailand) is verified.** Other CarLinko cars are expected to work; see [Will it work with my car?](#will-it-work-with-my-car).
 - Unofficial, reverse-engineered API, not affiliated with CarLinko, Chery, Omoda, Jaecoo or Lepas. Use at your own risk; a CarLinko app update can break it.
 
+## FAQ
+
+[อ่านภาษาไทย](#คำถามที่พบบ่อย)
+
+### I can see the car’s status. Why do commands fail with “No operation permission”?
+
+The car can reject a command (reply ending in `44`) even when status updates work. Try these steps before asking the owner to share the car again. They restored control on an Omoda C5 EV.
+
+1. In Home Assistant, go to **Settings → Devices & services → CarLinko → ⋮ → Disable**. Keep the integration installed.
+2. Sign in to the CarLinko phone app with **the account Home Assistant uses**. Open the vehicle page and wait a few minutes. With the car safely parked, check whether a control works in the app.
+3. **Sign out** of that account in the app before returning to Home Assistant.
+4. Choose **Enable** on the same CarLinko entry. Wait for the status to update, then try the same control once in Home Assistant.
+
+If the app also refuses the command, check the account’s permissions with the car owner. If the app works but Home Assistant still fails, [collect a debug log](#troubleshooting) and check it for personal data before sharing.
+
+### Can I prevent this error from coming back?
+
+There’s no confirmed permanent fix for `44`. An old session can trigger it. Home Assistant tries a fresh login and retries the command once, subject to login limits. It skips this retry if it logged in less than an hour ago. A fresh login cannot grant permission to control the car.
+
+### Why does the phone app keep signing me out?
+
+CarLinko allows one session per account. When the phone and Home Assistant use the same account, signing in on one can sign the other out. Disabling the integration during the app test keeps it from signing back in.
+
+### Should I use the owner account or a shared account?
+
+Keep the owner account on the phone and [share the car with a separate account](#owner-account-or-shared-account) for Home Assistant. This avoids competing logins. Check that the shared account can send commands as well as read status.
+
+### How do I switch accounts without losing history?
+
+Use **Settings → Devices & services → CarLinko → ⋮ → Reconfigure** (v0.0.18 or later). Sign in with an account that has access to the same car. This keeps its entities, history and dashboards. Leave the existing integration in place.
+
+### Why are the readings unchanged?
+
+Home Assistant checks CarLinko every 60 seconds. A parked car may send no new data for hours. Once the car is awake and online, wait a minute. If values still look stale, check for a sign-in prompt under **Settings → Devices & services → CarLinko** and [check the logs](#troubleshooting).
+
+### Do I need Realtime updates?
+
+No. Realtime adds push updates alongside regular polling. It’s off by default because the connection sends the login token unencrypted over `ws://`. If enabled under **CarLinko → Configure**, **Last realtime update** shows when the last push arrived.
+
+## คำถามที่พบบ่อย
+
+[Read in English](#faq)
+
+### ดูสถานะรถได้ แต่สั่งงานแล้วขึ้น “No operation permission” ทำอย่างไร?
+
+รถอาจปฏิเสธคำสั่ง (รหัสตอบกลับลงท้ายด้วย `44`) แม้จะยังดูสถานะได้ ลองทำตามนี้ก่อนขอให้เจ้าของรถแชร์ใหม่ วิธีนี้เคยช่วยให้ Omoda C5 EV กลับมารับคำสั่งได้
+
+1. ใน Home Assistant ไปที่ **Settings → Devices & services → CarLinko → ⋮ → Disable** เพื่อปิดชั่วคราว อย่าลบ integration
+2. เข้าแอป CarLinko บนมือถือด้วย **บัญชีเดียวกับที่ Home Assistant ใช้** เปิดหน้ารถแล้วรอสักสองสามนาที เมื่อรถจอดอยู่ในที่ปลอดภัย ให้ลองสั่งงานผ่านแอป
+3. **ออกจากระบบ** บัญชีนี้ในแอปก่อนกลับไปที่ Home Assistant
+4. กด **Enable** ที่รายการ CarLinko เดิม รอให้สถานะรถอัปเดต แล้วลองสั่งงานเดิมอีกครั้งจาก Home Assistant
+
+ถ้าแอปก็สั่งไม่ได้ ให้เจ้าของรถตรวจสิทธิ์ของบัญชีที่ใช้ ถ้าแอปสั่งได้แต่ Home Assistant ยังสั่งไม่ได้ ให้[เก็บบันทึกการทำงาน](https://thititongumpun.github.io/ha-carlinko/th/#help)และตรวจข้อมูลส่วนตัวก่อนส่งให้ผู้ดูแล
+
+### มีวิธีแก้ไม่ให้เกิดซ้ำอีกไหม?
+
+ยังไม่มีวิธีที่ยืนยันได้ว่าจะแก้รหัส `44` ได้ถาวร สาเหตุหนึ่งคือเซสชันเก่า ถ้ายังไม่ถึงขีดจำกัดการล็อกอิน Home Assistant จะลองล็อกอินใหม่แล้วส่งคำสั่งซ้ำหนึ่งครั้ง แต่จะข้ามขั้นตอนนี้ถ้าเพิ่งล็อกอินไปไม่ถึงหนึ่งชั่วโมง การล็อกอินใหม่เพิ่มสิทธิ์สั่งรถให้บัญชีไม่ได้
+
+### ทำไมแอปบนมือถือถึงหลุดจากระบบบ่อย?
+
+CarLinko ให้ล็อกอินได้บัญชีละหนึ่งเซสชัน ถ้าใช้บัญชีเดียวกันทั้งสองฝั่ง เมื่อล็อกอินฝั่งหนึ่ง อีกฝั่งอาจหลุด การปิด integration ชั่วคราวระหว่างทดสอบช่วยไม่ให้ Home Assistant ล็อกอินกลับเอง
+
+### ควรใช้บัญชีเจ้าของรถหรือบัญชีที่รับแชร์?
+
+ใช้บัญชีเจ้าของรถบนมือถือ แล้ว[แชร์รถให้อีกบัญชี](https://thititongumpun.github.io/ha-carlinko/th/#account)สำหรับ Home Assistant เพื่อให้ทั้งสองฝั่งล็อกอินได้พร้อมกัน ลองสั่งงานด้วยบัญชีที่รับแชร์ด้วย เพราะบางบัญชีดูสถานะรถได้แต่สั่งงานไม่ได้
+
+### เปลี่ยนบัญชีอย่างไรให้ประวัติยังอยู่?
+
+ไปที่ **Settings → Devices & services → CarLinko → ⋮ → Reconfigure** (ตั้งแต่ v0.0.18) แล้วเข้าด้วยบัญชีใหม่ที่เข้าถึงรถคันเดิมได้ เอนทิตี ประวัติ และแดชบอร์ดจะยังอยู่ครบ โดยไม่ต้องลบ integration
+
+### ทำไมข้อมูลรถไม่อัปเดต?
+
+Home Assistant ดึงข้อมูลจาก CarLinko ทุก 60 วินาที แต่รถที่จอดอยู่อาจไม่ส่งข้อมูลใหม่หลายชั่วโมง เมื่อรถตื่นและออนไลน์แล้วให้รอหนึ่งนาที ถ้าค่ายังไม่เปลี่ยน ให้ดูว่ามีคำขอให้ล็อกอินใหม่ที่ **Settings → Devices & services → CarLinko** หรือไม่ แล้ว[ตรวจบันทึกการทำงาน](https://thititongumpun.github.io/ha-carlinko/th/#help)
+
+### จำเป็นต้องเปิด Realtime updates ไหม?
+
+ไม่จำเป็น เมื่อเปิดแล้ว Home Assistant จะรับข้อมูลที่รถส่งเข้ามาเพิ่มจากการดึงข้อมูลตามปกติ ค่าเริ่มต้นปิดไว้เพราะ `ws://` ส่งโทเค็นล็อกอินโดยไม่เข้ารหัส ถ้าเปิดที่ **CarLinko → Configure** แล้ว ดูเวลาที่รับข้อมูลครั้งล่าสุดได้ที่ **Last realtime update**
+
 ## Troubleshooting
+
+For **No operation permission** (reply ending in `44`), start with the [FAQ](#faq) · [ภาษาไทย](#คำถามที่พบบ่อย).
 
 When the car refuses a command, Home Assistant shows the car's reason instead of silently doing nothing, for example *key detected inside the car*, *no operation permission*, *door open*, *not in P* or *low charge*.
 
@@ -285,8 +361,6 @@ logger:
   logs:
     custom_components.carlinko: debug
 ```
-
-**"No operation permission" (reply ends in `44`)** means the car's T-Box does not trust the account Home Assistant is logged into. The T-Box keeps its own list of allowed accounts, separate from CarLinko's cloud, so a shared account that can see the car may still be refused. A login token that is several days old can cause the same reply, so on a `44` the integration first logs in again and resends the command once. On an owner account that login signs the phone app out, at most about once an hour. If the reply is still `44`, re-share the car; see [Owner account or shared account](#owner-account-or-shared-account).
 
 Each command logs a line like `control 740100 (encrypted) -> 74010000`. The part after `->` is the car's reply: `74<cmd><state><result>`, where result `00` means done. A bare `7404` means the T-Box could not read the command frame. Every API call also logs its path and response code. Logs never contain your password or VIN; review them before posting anyway.
 

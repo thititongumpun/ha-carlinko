@@ -17,6 +17,7 @@ export default {
     ['configure', 'Configure'],
     ['card', 'Card'],
     ['entities', 'Entities'],
+    ['faq', 'FAQ'],
     ['help', 'Caveats'],
   ],
   toggle: { label: 'ไทย', lang: 'th', title: 'อ่านเป็นภาษาไทย' },
@@ -124,14 +125,9 @@ export default {
     regions: ['ap', 'emea', 'me', 'naf', 'saf', 'sam', 'uzb', 'vn'],
     accountTitle: 'Owner account or shared account',
     accountIntro:
-      'CarLinko allows <strong>one session per account</strong>. If Home Assistant uses your own account, it and your phone app keep signing each other out. A shared account avoids that, with one catch since the November 2026 T-Box firmware: <strong>the car keeps its own list of accounts allowed to send commands</strong>, and an older share may not be on it. Commands from such an account fail with <em>No operation permission</em> while all status still works.',
-    accountStepsTitle: 'Getting a shared account onto the car’s list (worked on an Omoda C5 EV):',
-    accountSteps: [
-      '<strong>Sign in to the CarLinko app once with the shared account</strong>, open the car, wait a few minutes, then try a control from Home Assistant.',
-      '<strong>Still refused?</strong> In the owner’s app, remove the shared account from the car and share the car with it again while the car is awake and online. Accept the share in the shared account’s app, wait a few minutes, and try again.',
-    ],
+      'Keep the owner account on your phone and share the car with a separate account for Home Assistant. CarLinko allows <strong>one session per account</strong>. Separate accounts avoid competing logins. After the November 2026 T-Box update, an older share on an Omoda C5 EV still allowed status checks, but the car refused commands.',
     accountOutro:
-      'It is not yet known which of these is the real trigger; on the author’s car it worked after doing both. If it still says <em>No operation permission</em>, use the owner account and accept the sign-outs.',
+      'For <em>No operation permission</em>, <a href="#faq">try the phone app test</a> first. If the shared account also fails in the app, check its permissions. If needed, disable the integration again and have the owner remove and renew the share while the car is awake and online. Accept the invitation with the shared account, wait a few minutes, then sign out of that account on the phone before enabling the integration again. If only the owner account can send commands, you can switch to it, but the phone may be signed out.',
     reconfTitle: 'Switching accounts',
     reconf:
       '<strong>Settings → Devices &amp; services → CarLinko → ⋮ → Reconfigure</strong> (v0.0.18+) and sign in with the other account. Entities, history and dashboards are kept.',
@@ -184,6 +180,47 @@ export default {
       'Tyre pressure is stored in kPa (<code>raw × 1.375</code>, about 0.2 psi per count); set the unit to psi per entity if you prefer. The card rates each tyre against the average of the reporting corners: amber below 95 %, red below 90 %.',
   },
 
+  faq: {
+    title: 'Frequently asked questions',
+    items: [
+      {
+        question: 'I can see the car’s status. Why do commands fail with “No operation permission”?',
+        answer: 'The car can reject a command (reply ending in <code>44</code>) even when status updates work. Try these steps before asking the owner to share the car again. They restored control on an Omoda C5 EV.',
+        steps: [
+          'In Home Assistant, go to <strong>Settings → Devices &amp; services → CarLinko → ⋮ → Disable</strong>. Keep the integration installed.',
+          'Sign in to the CarLinko phone app with <strong>the account Home Assistant uses</strong>. Open the vehicle page and wait a few minutes. With the car safely parked, check whether a control works in the app.',
+          '<strong>Sign out</strong> of that account in the app before returning to Home Assistant.',
+          'Choose <strong>Enable</strong> on the same CarLinko entry. Wait for the status to update, then try the same control once in Home Assistant.',
+        ],
+        followUp: 'If the app also refuses the command, check the account’s permissions with the car owner. If the app works but Home Assistant still fails, <a href="#help">collect a debug log</a> and check it for personal data before sharing.',
+      },
+      {
+        question: 'Can I prevent this error from coming back?',
+        answer: 'There’s no confirmed permanent fix for <code>44</code>. An old session can trigger it. Home Assistant tries a fresh login and retries the command once, subject to login limits. It skips this retry if it logged in less than an hour ago. A fresh login cannot grant permission to control the car.',
+      },
+      {
+        question: 'Why does the phone app keep signing me out?',
+        answer: 'CarLinko allows one session per account. When the phone and Home Assistant use the same account, signing in on one can sign the other out. Disabling the integration during the app test keeps it from signing back in.',
+      },
+      {
+        question: 'Should I use the owner account or a shared account?',
+        answer: 'Keep the owner account on the phone and <a href="#account">share the car with a separate account</a> for Home Assistant. This avoids competing logins. Check that the shared account can send commands as well as read status.',
+      },
+      {
+        question: 'How do I switch accounts without losing history?',
+        answer: 'Use <strong>Settings → Devices &amp; services → CarLinko → ⋮ → Reconfigure</strong> (v0.0.18 or later). Sign in with an account that has access to the same car. This keeps its entities, history and dashboards. Leave the existing integration in place.',
+      },
+      {
+        question: 'Why are the readings unchanged?',
+        answer: 'Home Assistant checks CarLinko every 60 seconds. A parked car may send no new data for hours. Once the car is awake and online, wait a minute. If values still look stale, check for a sign-in prompt under <strong>Settings → Devices &amp; services → CarLinko</strong> and <a href="#help">check the logs</a>.',
+      },
+      {
+        question: 'Do I need Realtime updates?',
+        answer: 'No. Realtime adds push updates alongside regular polling. It’s off by default because the connection sends the login token unencrypted over <code>ws://</code>. If enabled under <strong>CarLinko → Configure</strong>, <strong>Last realtime update</strong> shows when the last push arrived.',
+      },
+    ],
+  },
+
   help: {
     title: 'Caveats',
     caveats: [
@@ -200,7 +237,7 @@ export default {
     troubleTitle: 'Troubleshooting',
     trouble: [
       'When the car refuses a command, Home Assistant shows the car’s reason instead of silently doing nothing, for example <em>key detected inside the car</em>, <em>no operation permission</em>, <em>door open</em>, <em>not in P</em> or <em>low charge</em>.',
-      '<strong>“No operation permission” (reply ends in <code>44</code>)</strong> means the car’s T-Box does not trust the account Home Assistant uses. An old login token can cause the same reply, so the integration first logs in again and resends the command once. If it still fails, re-share the car; see <a href="#account">Owner account or shared account</a>.',
+      'For <strong>No operation permission</strong> (reply ending in <code>44</code>), <a href="#faq">try the steps in the FAQ</a> before sharing the car again.',
       'For detail, use <strong>Settings → Devices &amp; services → CarLinko → ⋮ → Enable debug logging</strong>, press the control, then <strong>Disable debug logging</strong> to download the log. Or in <code>configuration.yaml</code>:',
     ],
     logNote:
